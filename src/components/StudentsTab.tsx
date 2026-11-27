@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Award, Check, Dices, Download, Minus, Plus, Search, Sparkles, Trash2, Undo2, Upload, X } from 'lucide-react'
 import { AVATAR_COLORS, type PointEvent, type SabeelClass, type Skill, type Student, type Teacher } from '../types'
-import { Avatar, randomAvatar } from './Avatar'
+import { Avatar, AvatarPicker, randomAvatar } from './Avatar'
 import { skillStyle } from '../lib/skillStyles'
 import { dateKey, downloadTextFile, monthKey, normalizePhone } from '../lib/utils'
 import { sfx } from '../lib/sound'
@@ -344,14 +344,8 @@ function AddStudentForm({ teacher, classId, onDone, onCancel }: { teacher: Teach
       }}
     >
       <p className="font-bold">إضافة طالب</p>
-      <div className="flex items-center gap-3">
-        <Avatar variant={avatar} color={color} size={64} />
-        <div>
-          <p className="text-sm font-semibold">شخصية الطالب</p>
-          <p className="text-xs text-slate-400">تُختار عشوائياً لكل طالب.</p>
-          <button type="button" onClick={() => { setAvatar(randomAvatar()); setColor(AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)]); sfx.tap() }} className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-300 text-xs font-bold px-3 py-1.5 active:scale-95 transition"><Dices size={14} /> شخصية أخرى</button>
-        </div>
-      </div>
+      <AvatarPicker value={avatar} onChange={setAvatar} />
+      <button type="button" onClick={() => { setAvatar(randomAvatar()); setColor(AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)]); sfx.tap() }} className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-300 text-xs font-bold px-3 py-1.5 active:scale-95 transition self-start"><Dices size={14} /> اختار عشوائي</button>
       <input value={name} onChange={(e) => setName(e.target.value)} placeholder="اسم الطالب *" required className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-sky-400" />
       <input value={parentName} onChange={(e) => setParentName(e.target.value)} placeholder="اسم ولي الأمر" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-sky-400" />
       <div className="flex gap-2">
@@ -380,10 +374,8 @@ function EditStudentButton({ student, teacherId, onDone }: { student: Student; t
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-4" onClick={() => setEditing(false)}>
       <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
         <p className="font-bold">تعديل بيانات الطالب</p>
-        <div className="flex items-center gap-3">
-          <Avatar variant={avatar} color={color} size={56} />
-          <button type="button" onClick={() => { setAvatar(randomAvatar()); sfx.tap() }} className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-300 text-xs font-bold px-3 py-1.5 active:scale-95 transition"><Dices size={14} /> شخصية عشوائية جديدة</button>
-        </div>
+        <AvatarPicker value={avatar} onChange={setAvatar} />
+        <button type="button" onClick={() => { setAvatar(randomAvatar()); sfx.tap() }} className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-300 text-xs font-bold px-3 py-1.5 active:scale-95 transition self-start"><Dices size={14} /> اختار عشوائي</button>
         <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm outline-none" />
         <input value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" placeholder="هاتف ولي الأمر" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm outline-none" />
         <div className="flex gap-2">
