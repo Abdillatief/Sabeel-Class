@@ -9,6 +9,8 @@ import { LoginScreen } from './components/LoginScreen'
 import { WelcomeScreen } from './components/WelcomeScreen'
 import { Notice } from './components/Notice'
 import { Onboarding, isOnboarded } from './components/Onboarding'
+import { DownloadTab } from './components/DownloadTab'
+import { isRunningInApp } from './lib/isInApp'
 import { notifyError, safe } from './lib/errors'
 import { StudentsTab, monthPoints } from './components/StudentsTab'
 import { AttendanceTab } from './components/AttendanceTab'
@@ -62,6 +64,8 @@ export default function App() {
   const [loadError, setLoadError] = useState(false)
   const [welcome, setWelcome] = useState(false)
   const [showTour, setShowTour] = useState(false)
+  const [showDownload, setShowDownload] = useState(false)
+  const inApp = isRunningInApp()
   const justSignedInRef = useRef(false)
   const [loggedOut, setLoggedOut] = useState(false)
   const [tab, setTab] = useState<Tab>('students')
@@ -156,6 +160,9 @@ export default function App() {
     return attendance.some((a) => a.date === today)
   }, [attendance])
 
+  // The download page is browser-only: inside the app it never appears.
+  if (showDownload && !inApp) return <DownloadTab onBack={() => setShowDownload(false)} />
+
   if (authLoading) return <LoadingScreen message="جارٍ التحقق من حسابك…" />
   // The app is not ready yet (no backend connection). Teachers only ever
   // see this calm, friendly screen — never technical details.
@@ -195,7 +202,7 @@ export default function App() {
       </div>
     )
   }
-  if (!user || !teacher) return <LoginScreen onSignedIn={(t) => {
+  if (!user || !teacher) return <LoginScreen onShowDownload={() => setShowDownload(true)} onSignedIn={(t) => {
     setTeacher(t); setLoggedOut(false)
     if (t.status === 'approved') {
       justSignedInRef.current = true
@@ -311,6 +318,14 @@ export default function App() {
               )}
             </button>
           ))}
+          {!inApp && (
+            <button
+              onClick={() => { setShowDownload(true); sfx.tap() }}
+              className="shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 hover:bg-amber-200 dark:hover:bg-amber-900/60"
+            >
+              تحميل التطبيق
+            </button>
+          )}
         </nav>
       </header>
 

@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { signInWithPopup } from 'firebase/auth'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, Download } from 'lucide-react'
 import { auth, db, googleProvider, isFirebaseConfigured } from '../firebase'
 import { ADMIN_EMAIL, type Teacher } from '../types'
 import { Logo } from './Logo'
 import { sfx } from '../lib/sound'
 import { friendlyError } from '../lib/errors'
+import { isRunningInApp } from '../lib/isInApp'
 
 // A calm, minimal sign-in page: a welcome, and the Google button.
 // Nothing else — no instructions, no lists.
-export function LoginScreen({ onSignedIn }: { onSignedIn: (teacher: Teacher) => void }) {
+export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teacher: Teacher) => void; onShowDownload?: () => void }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -89,6 +90,12 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (teacher: Teacher) => 
         </button>
 
         <p className="mt-8 text-xs text-slate-400">Sabeel Class · أكاديمية سبيل</p>
+
+        {!isRunningInApp() && onShowDownload && (
+          <button onClick={onShowDownload} className="mt-4 w-full rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-bold py-3 text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
+            <Download size={16} /> تحميل تطبيق أندرويد
+          </button>
+        )}
       </div>
     </div>
   )
