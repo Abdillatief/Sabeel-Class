@@ -54,13 +54,13 @@ export async function deleteClass(id: string) {
 }
 
 // --- Students ---
-export const listStudents = (teacherId: string) => list<Student>('students', teacherId)
+export const listStudents = (teacherId: string) => list<Student>('sc_students', teacherId)
 export async function createStudent(teacherId: string, data: Omit<Student, 'id' | 'teacherId' | 'createdAt'>) {
-  const ref = await addDoc(collection(mustDb(), 'students'), { ...data, teacherId, createdAt: Date.now() })
+  const ref = await addDoc(collection(mustDb(), 'sc_students'), { ...data, teacherId, createdAt: Date.now() })
   return ref.id
 }
 export async function updateStudent(id: string, patch: Partial<Student>) {
-  await updateDoc(doc(mustDb(), 'students', id), patch)
+  await updateDoc(doc(mustDb(), 'sc_students', id), patch)
 }
 
 // Delete a student AND everything tied to them: their point events and
@@ -82,7 +82,7 @@ export async function deleteStudent(id: string, teacherId: string) {
     if (Object.keys(next).length === 0) batch.delete(d.ref)
     else batch.update(d.ref, { marks: next })
   }
-  batch.delete(doc(db, 'students', id))
+  batch.delete(doc(db, 'sc_students', id))
   await batch.commit()
 }
 
