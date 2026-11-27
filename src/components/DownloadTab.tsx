@@ -13,9 +13,12 @@ export function DownloadTab({ onBack }: { onBack: () => void }) {
     fetch('/sabeel-class.apk', { method: 'HEAD', cache: 'no-store' })
       .then((r) => {
         if (!alive) return
-        setApkReady(r.ok)
+        // The site serves the app page (about 1 KB) for a missing file, so
+        // "OK" alone is not enough: the real APK is several megabytes.
         const len = r.headers.get('content-length')
-        if (len) setApkSize(`(${Math.round(Number(len) / 1024 / 1024)} م.ب)`)
+        const size = len ? Number(len) : 0
+        setApkReady(r.ok && size > 1_000_000)
+        if (size > 1_000_000) setApkSize(`(${Math.round(size / 1024 / 1024)} م.ب)`)
       })
       .catch(() => {
         if (alive) setApkReady(false)
