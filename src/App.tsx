@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import { doc, setDoc } from 'firebase/firestore'
 import { LogOut, Moon, Star, Sun, Volume2, VolumeX } from 'lucide-react'
@@ -6,7 +6,9 @@ import { auth, db, isFirebaseConfigured } from './firebase'
 import { ADMIN_EMAIL, type AttendanceRecord, type PointEvent, type ReportSend, type SabeelClass, type Skill, type Student, type Teacher } from './types'
 import { Logo, LoadingScreen } from './components/Logo'
 import { LoginScreen } from './components/LoginScreen'
+import { WelcomeScreen } from './components/WelcomeScreen'
 import { Notice } from './components/Notice'
+import { Onboarding, isOnboarded } from './components/Onboarding'
 import { notifyError, safe } from './lib/errors'
 import { StudentsTab, monthPoints } from './components/StudentsTab'
 import { AttendanceTab } from './components/AttendanceTab'
@@ -58,6 +60,9 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true)
   const [dataLoading, setDataLoading] = useState(false)
   const [loadError, setLoadError] = useState(false)
+  const [welcome, setWelcome] = useState(false)
+  const [showTour, setShowTour] = useState(false)
+  const justSignedInRef = useRef(false)
   const [loggedOut, setLoggedOut] = useState(false)
   const [tab, setTab] = useState<Tab>('students')
 
@@ -83,10 +88,12 @@ export default function App() {
       ])
       setClasses(cls); setStudents(stu); setSkills(skl); setEvents(ev); setAttendance(att); setSends(snd)
       if (t.role === 'admin') setAllTeachers(await listTeachers())
+      return true
     } catch (e) {
       console.error('Failed to load data', e)
       setLoadError(true)
       notifyError(e)
+      return false
     } finally {
       setDataLoading(false)
     }
@@ -188,7 +195,18 @@ export default function App() {
       </div>
     )
   }
-  if (!user || !teacher) return <LoginScreen onSignedIn={(t) => { setTeacher(t); setLoggedOut(false); if (t.status === 'approved') void loadData(t) }} />
+  if (!user || !teacher) return <LoginScreen onSignedIn={(t) => {
+    setTeacher(t); setLoggedOut(false)
+    if (t.status === 'approved') {
+      justSignedInRef.current = true
+      void loadData(t).then((ok) => {
+        if (ok && justSignedInRef.current) {
+          justSignedInRef.current = false
+          setWelcome(true)
+        }
+      })
+    }
+  }} />
 
   // Pending / rejected states
   if (teacher.status === 'pending') {
@@ -230,11 +248,20 @@ export default function App() {
     )
   }
 
+  // Right after a fresh sign-in: a short welcome, then the first-run tour.
+  if (welcome) {
+    return <WelcomeScreen name={teacher.name} onDone={() => {
+      setWelcome(false)
+      if (!isOnboarded(teacher.uid)) setShowTour(true)
+    }} />
+  }
+
   const tabs = teacher.role === 'admin' ? [...TABS, { id: 'admin' as Tab, label: 'إدارة الأكاديمية' }] : TABS
   const month = monthKey()
 
   return (
     <div className="min-h-screen bg-sky-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100">
+      {showTour && <Onboarding teacher={teacher} onDone={() => setShowTour(false)} />}
       <header className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-sky-100 dark:border-slate-800">
         <div className="mx-auto max-w-6xl px-3 sm:px-4 py-2.5 flex items-center gap-2 sm:gap-3">
           <Logo size={42} />
@@ -313,7 +340,7 @@ export default function App() {
             {tab === 'leaderboard' && <LeaderboardTab teacher={teacher} students={students} events={events} onReload={() => loadData(teacher)} />}
             {tab === 'report' && <ReportTab teacher={teacher} students={students} events={events} attendance={attendance} sends={sends} onReload={() => loadData(teacher)} />}
             {tab === 'skills' && <SkillsTab teacher={teacher} skills={skills} onReload={() => loadData(teacher)} />}
-            {tab === 'profile' && <ProfileTab teacher={teacher} classes={classes} students={students} events={events} attendance={attendance} sends={sends} onReload={() => loadData(teacher)} onLogout={handleLogout} />}
+            {tab === 'profile' && <ProfileTab teacher={teacher} classes={classes} students={students} events={events} attendance={attendance} sends={sends} onReload={() => loadData(teacher)} onLogout={handleLogout} onShowTour={() => setShowTour(true)} />}
             {tab === 'admin' && teacher.role === 'admin' && (
               <AdminTab teacherId={teacher.uid} teachers={allTeachers} onReload={async () => { setAllTeachers(await listTeachers()) }} archiveData={{ students, events }} />
             )}

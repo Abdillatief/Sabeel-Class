@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { LogOut, Star } from 'lucide-react'
+import { HelpCircle, LogOut, Star } from 'lucide-react'
 import type { AttendanceRecord, PointEvent, ReportSend, SabeelClass, Student, Teacher } from '../types'
 import { Logo } from './Logo'
 import { sfx } from '../lib/sound'
 import { safe } from '../lib/errors'
 import { updateTeacherProfile } from '../services/store'
 
-export function ProfileTab({ teacher, classes, students, events, attendance, sends, onReload, onLogout }: {
+export function ProfileTab({ teacher, classes, students, events, attendance, sends, onReload, onLogout, onShowTour }: {
   teacher: Teacher
   classes: SabeelClass[]
   students: Student[]
@@ -15,6 +15,7 @@ export function ProfileTab({ teacher, classes, students, events, attendance, sen
   sends: ReportSend[]
   onReload: () => void
   onLogout: () => void
+  onShowTour: () => void
 }) {
   const [name, setName] = useState(teacher.name)
   const [phone, setPhone] = useState(teacher.phone ?? '')
@@ -96,6 +97,10 @@ export function ProfileTab({ teacher, classes, students, events, attendance, sen
         </button>
         {saved && <p className="text-sm text-emerald-600">تم الحفظ ✓</p>}
       </div>
+
+      <button onClick={() => { onShowTour(); sfx.tap() }} className="w-full rounded-2xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800 py-3 text-sm font-semibold text-sky-600 dark:text-sky-400 flex items-center justify-center gap-2">
+        <HelpCircle size={16} /> إعادة شرح استخدام التطبيق
+      </button>
 
       <div className="rounded-3xl bg-white dark:bg-slate-900 p-5 ring-1 ring-slate-200 dark:ring-slate-800">
         {!confirmLogout ? (
