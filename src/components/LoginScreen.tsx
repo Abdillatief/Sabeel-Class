@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { signInWithPopup } from 'firebase/auth'
+import { Capacitor } from '@capacitor/core'
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication'
+import { GoogleAuthProvider, signInWithCredential, signInWithPopup, type Auth, type User } from 'firebase/auth'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { AlertCircle, Download } from 'lucide-react'
 import { auth, db, googleProvider, isFirebaseConfigured } from '../firebase'
@@ -8,6 +10,27 @@ import { Logo } from './Logo'
 import { sfx } from '../lib/sound'
 import { friendlyError } from '../lib/errors'
 import { isRunningInApp } from '../lib/isInApp'
+
+// Google sign-in, the same verified account on every platform.
+// - Inside the Android app: the native Google account sheet opens INSIDE
+//   the app (Android Credential Manager) — never an external browser.
+//   The native sign-in only proves who the teacher is; its token is then
+//   handed to the web sign-in below, so the whole app (data, rules, the
+//   signed-in session) works exactly as on the website.
+// - On the website: the usual Google popup.
+async function signInWithGoogle(auth: Auth): Promise<User> {
+  if (Capacitor.isNativePlatform()) {
+    const native = await FirebaseAuthentication.signInWithGoogle({
+      customParameters: [{ key: 'prompt', value: 'select_account' }],
+    })
+    const idToken = native.credential?.idToken
+    if (!idToken) throw new Error('لم يصل تأكيد الدخول من جوجل، حاول مرة أخرى.')
+    const result = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken))
+    return result.user
+  }
+  const result = await signInWithPopup(auth, googleProvider)
+  return result.user
+}
 
 // A calm, minimal sign-in page: a welcome, and the Google button.
 // Nothing else — no instructions, no lists.
@@ -23,8 +46,7 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
     setBusy(true)
     setError('')
     try {
-      const result = await signInWithPopup(auth, googleProvider)
-      const user = result.user
+      const user = await signInWithGoogle(auth)
       // The email comes from the VERIFIED Google profile — never from a typed field.
       const email = (user.email || '').toLowerCase()
       const isAdmin = email === ADMIN_EMAIL
