@@ -1,0 +1,22 @@
+# Cloudflare Pages configuration for Sabeel Class
+# Deploy with: `npx wrangler pages deploy dist --project-name=sabeel-class`
+# or connect the GitHub repo in the Cloudflare Dashboard (Pages > Connect to Git).
+name = "sabeel-class"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist"
+
+# Build settings used by Cloudflare Pages when connected to Git:
+#   Framework preset: Vite
+#   Build command:    npm run build
+#   Build output:     dist
+#   Root directory:   / (leave empty)
+#
+# Environment variables (set in Dashboard > Pages > Settings > Environment variables,
+# NOT in this file):
+#   VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
+#   VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID,
+#   VITE_FIREBASE_APP_ID, VITE_ADMIN_EMAIL
+#
+# Monthly archive job: the archive is also computed lazily in the app when the
+# leaderboard is opened, so no Worker cron is required. If you want a server-side
+# cron, add a Worker with a scheduled handler that calls the same archive logic.
