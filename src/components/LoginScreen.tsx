@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { signInWithPopup, signOut } from 'firebase/auth'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
+import { AlertCircle } from 'lucide-react'
 import { auth, db, googleProvider, isFirebaseConfigured } from '../firebase'
 import { ADMIN_EMAIL, type Teacher } from '../types'
 import { Logo } from './Logo'
 import { sfx } from '../lib/sound'
+import { friendlyError } from '../lib/errors'
 
 export function LoginScreen({ onSignedIn }: { onSignedIn: (teacher: Teacher) => void }) {
   const [error, setError] = useState('')
@@ -12,7 +14,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (teacher: Teacher) => 
 
   async function handleGoogle() {
     if (!auth || !db) {
-      setError('Firebase is not configured yet. Copy .env.example to .env and add your Firebase values.')
+      setError('التطبيق قيد التجهيز حالياً، حاول لاحقاً.')
       return
     }
     setBusy(true)
@@ -48,7 +50,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (teacher: Teacher) => 
       onSignedIn(teacher)
     } catch (e) {
       console.error(e)
-      setError('تعذّر تسجيل الدخول بجوجل. تأكد من تفعيل Google Sign-in في Firebase Console > Authentication > Sign-in method.')
+      setError(friendlyError(e))
       sfx.error()
     } finally {
       setBusy(false)
@@ -56,10 +58,14 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (teacher: Teacher) => 
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-10 bg-sky-50 dark:bg-slate-950">
-      <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 p-8 shadow-sm ring-1 ring-sky-100 dark:ring-slate-800 animate-fade-up">
+    <div className="relative min-h-screen flex items-center justify-center px-4 py-10 bg-sky-50 dark:bg-slate-950 overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-sky-200/50 dark:bg-sky-900/30 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-amber-100/60 dark:bg-amber-900/20 blur-3xl" />
+      <div className="relative w-full max-w-md rounded-3xl bg-white/90 dark:bg-slate-900/90 backdrop-blur p-8 shadow-xl shadow-sky-900/5 ring-1 ring-sky-100 dark:ring-slate-800 animate-fade-up">
         <div className="flex flex-col items-center text-center">
-          <Logo size={88} />
+          <div className="animate-soft-pulse rounded-full">
+            <Logo size={88} />
+          </div>
           <h1 className="mt-4 text-2xl font-bold text-slate-800 dark:text-slate-100">Sabeel Class</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">نظام سبيل لإدارة الحلقات — نقاط، حضور، تقارير ولي الأمر</p>
         </div>
@@ -70,18 +76,17 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: (teacher: Teacher) => 
           <p>• كل معلم يرى طلابه وفصوله فقط.</p>
         </div>
 
-        {!isFirebaseConfigured && (
-          <p className="mt-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 text-sm p-3">
-            Firebase غير مهيأ بعد — انسخ <code dir="ltr">.env.example</code> إلى <code dir="ltr">.env</code> وأضف بيانات مشروعك. راجع README.
+        {error && (
+          <p className="mt-4 rounded-2xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 text-sm p-3.5 flex items-start gap-2 animate-fade-up">
+            <AlertCircle size={17} className="mt-0.5 shrink-0" />
+            <span>{error}</span>
           </p>
         )}
-
-        {error && <p className="mt-4 rounded-xl bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-300 text-sm p-3">{error}</p>}
 
         <button
           onClick={handleGoogle}
           disabled={busy || !isFirebaseConfigured}
-          className="mt-6 w-full rounded-2xl bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-bold py-3.5 px-4 transition active:scale-[0.98] flex items-center justify-center gap-3"
+          className="mt-6 w-full rounded-2xl bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-bold py-3.5 px-4 transition-all duration-200 active:scale-[0.98] shadow-lg shadow-sky-500/25 hover:shadow-xl hover:shadow-sky-500/25 flex items-center justify-center gap-3"
         >
           <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white text-sky-600 font-bold text-sm">G</span>
           {busy ? 'جارٍ تسجيل الدخول…' : 'المتابعة بحساب جوجل'}

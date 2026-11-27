@@ -7,7 +7,7 @@ import { DEFAULT_SKILLS, type AttendanceRecord, type MonthlyArchive, type PointE
 import { monthKey, rankRows } from '../lib/utils'
 
 function mustDb() {
-  if (!db) throw new Error('Firebase is not configured. Copy .env.example to .env and fill in your Firebase values.')
+  if (!db) throw new Error('Firebase is not configured.')
   return db
 }
 

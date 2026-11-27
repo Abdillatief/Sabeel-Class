@@ -4,6 +4,7 @@ import { AVATAR_COLORS, type PointEvent, type SabeelClass, type Skill, type Stud
 import { Avatar, AvatarPicker } from './Avatar'
 import { dateKey, downloadTextFile, monthKey, normalizePhone } from '../lib/utils'
 import { sfx } from '../lib/sound'
+import { safe } from '../lib/errors'
 import { awardPoints, createClass, createStudent, deleteClass, deletePointEvent, deleteStudent, renameClass, updateStudent } from '../services/store'
 
 interface Props {
@@ -42,11 +43,13 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
   async function handleAddClass() {
     if (!newClassName.trim()) return
     setBusy(true)
-    await createClass(teacher.uid, newClassName)
-    setNewClassName('')
-    setShowAddClass(false)
-    sfx.save()
-    onReload()
+    await safe(async () => {
+      await createClass(teacher.uid, newClassName)
+      setNewClassName('')
+      setShowAddClass(false)
+      sfx.save()
+      onReload()
+    })
     setBusy(false)
   }
 
@@ -54,29 +57,31 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
     const lines = importText.split('\n').map((l) => l.trim()).filter(Boolean)
     if (lines.length === 0 || !activeClass) return
     setBusy(true)
-    let added = 0
-    for (const line of lines) {
-      const parts = line.split(/[,;\t|]/).map((p) => p.trim()).filter(Boolean)
-      const name = parts[0]
-      if (!name) continue
-      if (students.some((s) => s.classId === activeClass.id && s.name === name)) continue // skip duplicate
-      const phoneRaw = parts[1] || ''
-      await createStudent(teacher.uid, {
-        classId: activeClass.id,
-        name,
-        avatar: added % 8,
-        avatarColor: AVATAR_COLORS[added % AVATAR_COLORS.length],
-        parentName: parts[2] || '',
-        parentPhone: phoneRaw ? normalizePhone(phoneRaw, '20') : '',
-        countryCode: '20',
-      })
-      added++
-    }
-    setImportText('')
-    setShowImport(false)
-    setMsg(`تمت إضافة ${added} طالب.`)
-    sfx.save()
-    onReload()
+    await safe(async () => {
+      let added = 0
+      for (const line of lines) {
+        const parts = line.split(/[,;\t|]/).map((p) => p.trim()).filter(Boolean)
+        const name = parts[0]
+        if (!name) continue
+        if (students.some((s) => s.classId === activeClass.id && s.name === name)) continue // skip duplicate
+        const phoneRaw = parts[1] || ''
+        await createStudent(teacher.uid, {
+          classId: activeClass.id,
+          name,
+          avatar: added % 8,
+          avatarColor: AVATAR_COLORS[added % AVATAR_COLORS.length],
+          parentName: parts[2] || '',
+          parentPhone: phoneRaw ? normalizePhone(phoneRaw, '20') : '',
+          countryCode: '20',
+        })
+        added++
+      }
+      setImportText('')
+      setShowImport(false)
+      setMsg(`تمت إضافة ${added} طالب.`)
+      sfx.save()
+      onReload()
+    })
     setBusy(false)
   }
 
@@ -94,28 +99,32 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
   async function handleAward(skill: Skill, deduct = false) {
     if (!awardStudent || !activeClass) return
     const points = deduct ? -skill.points : skill.points
-    await awardPoints(teacher.uid, {
-      studentId: awardStudent.id,
-      classId: activeClass.id,
-      skillId: skill.id,
-      skillName: skill.name,
-      points,
-      month,
-      date: dateKey(),
+    await safe(async () => {
+      await awardPoints(teacher.uid, {
+        studentId: awardStudent.id,
+        classId: activeClass.id,
+        skillId: skill.id,
+        skillName: skill.name,
+        points,
+        month,
+        date: dateKey(),
+      })
+      if (deduct) sfx.deduct()
+      else {
+        sfx.award()
+        setCelebrate(true)
+        setTimeout(() => setCelebrate(false), 900)
+      }
+      onReload()
     })
-    if (deduct) sfx.deduct()
-    else {
-      sfx.award()
-      setCelebrate(true)
-      setTimeout(() => setCelebrate(false), 900)
-    }
-    onReload()
   }
 
   async function handleUndo(ev: PointEvent) {
-    await deletePointEvent(ev.id)
-    sfx.delete()
-    onReload()
+    await safe(async () => {
+      await deletePointEvent(ev.id)
+      sfx.delete()
+      onReload()
+    })
   }
 
   const studentEvents = (id: string) => events.filter((e) => e.studentId === id).slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 5)
@@ -134,10 +143,10 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
         ))}
         <button onClick={() => setShowAddClass(true)} className="rounded-full px-4 py-2 text-sm font-semibold bg-white dark:bg-slate-900 text-sky-600 ring-1 ring-sky-200 dark:ring-sky-800">+ حلقة جديدة</button>
         {activeClass && (
-          <button onClick={async () => { const n = prompt('اسم الحلقة الجديد:', activeClass.name); if (n) { await renameClass(activeClass.id, n); onReload() } }} className="text-xs text-slate-400 underline">تعديل الاسم</button>
+          <button onClick={async () => { const n = prompt('اسم الحلقة الجديد:', activeClass.name); if (n) { await safe(async () => { await renameClass(activeClass.id, n); onReload() }) } }} className="text-xs text-slate-400 underline">تعديل الاسم</button>
         )}
         {activeClass && (
-          <button onClick={async () => { if (confirm(`حذف حلقة "${activeClass.name}"؟ سيبقى الطلاب والنقاط في قاعدة البيانات حتى تحذفهم بنفسك.`)) { await deleteClass(activeClass.id); sfx.delete(); onReload() } }} className="text-xs text-red-400 underline">حذف الحلقة</button>
+          <button onClick={async () => { if (confirm(`حذف حلقة "${activeClass.name}"؟ سيبقى الطلاب والنقاط في قاعدة البيانات حتى تحذفهم بنفسك.`)) { await safe(async () => { await deleteClass(activeClass.id); sfx.delete(); onReload() }) } }} className="text-xs text-red-400 underline">حذف الحلقة</button>
         )}
       </div>
 
@@ -195,7 +204,7 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
                   <span className="flex items-center gap-1">
                     <span className="text-[11px] text-slate-400">هذا الشهر</span>
                     <button title="حذف الطالب" aria-label={`حذف الطالب ${s.name}`}
-                      onClick={async (e) => { e.stopPropagation(); if (confirm(`حذف الطالب "${s.name}" نهائياً؟ سيتم حذف نقاطه وسجلات حضوره أيضاً.`)) { await deleteStudent(s.id, teacher.uid); sfx.delete(); onReload() } }}
+                      onClick={async (e) => { e.stopPropagation(); if (confirm(`حذف الطالب "${s.name}" نهائياً؟ سيتم حذف نقاطه وسجلات حضوره أيضاً.`)) { await safe(async () => { await deleteStudent(s.id, teacher.uid); sfx.delete(); onReload() }) } }}
                       className="p-1.5 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition"><Trash2 size={15} /></button>
                   </span>
                 </div>
@@ -285,12 +294,14 @@ function AddStudentForm({ teacher, classId, onDone, onCancel }: { teacher: Teach
         e.preventDefault()
         if (!name.trim()) return
         setBusy(true)
-        await createStudent(teacher.uid, {
-          classId, name: name.trim(), avatar, avatarColor: color,
-          parentName: parentName.trim(), parentPhone: phone ? normalizePhone(phone, countryCode) : '', countryCode,
+        await safe(async () => {
+          await createStudent(teacher.uid, {
+            classId, name: name.trim(), avatar, avatarColor: color,
+            parentName: parentName.trim(), parentPhone: phone ? normalizePhone(phone, countryCode) : '', countryCode,
+          })
+          sfx.save()
+          onDone()
         })
-        sfx.save()
-        onDone()
         setBusy(false)
       }}
     >
@@ -328,8 +339,8 @@ function EditStudentButton({ student, teacherId, onDone }: { student: Student; t
         <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm outline-none" />
         <input value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" placeholder="هاتف ولي الأمر" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm outline-none" />
         <div className="flex gap-2">
-          <button onClick={async () => { await updateStudent(student.id, { name: name.trim(), parentPhone: phone ? normalizePhone(phone, student.countryCode ?? '20') : '', avatar, avatarColor: color }); sfx.save(); setEditing(false); onDone() }} className="flex-1 rounded-xl bg-sky-500 text-white py-2 text-sm font-bold">حفظ</button>
-          <button onClick={async () => { if (confirm(`حذف الطالب "${student.name}" نهائياً؟ سيتم حذف نقاطه وسجلات حضوره أيضاً.`)) { await deleteStudent(student.id, teacherId); sfx.delete(); setEditing(false); onDone() } }} className="rounded-xl bg-red-50 dark:bg-red-900/20 text-red-500 px-4 py-2 text-sm font-bold">حذف</button>
+          <button onClick={async () => { await safe(async () => { await updateStudent(student.id, { name: name.trim(), parentPhone: phone ? normalizePhone(phone, student.countryCode ?? '20') : '', avatar, avatarColor: color }); sfx.save(); setEditing(false); onDone() }) }} className="flex-1 rounded-xl bg-sky-500 text-white py-2 text-sm font-bold">حفظ</button>
+          <button onClick={async () => { if (confirm(`حذف الطالب "${student.name}" نهائياً؟ سيتم حذف نقاطه وسجلات حضوره أيضاً.`)) { await safe(async () => { await deleteStudent(student.id, teacherId); sfx.delete(); setEditing(false); onDone() }) } }} className="rounded-xl bg-red-50 dark:bg-red-900/20 text-red-500 px-4 py-2 text-sm font-bold">حذف</button>
         </div>
       </div>
     </div>

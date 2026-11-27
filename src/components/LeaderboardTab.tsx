@@ -4,6 +4,7 @@ import type { MonthlyArchive, PointEvent, Student, Teacher } from '../types'
 import { Avatar } from './Avatar'
 import { monthKey, monthLabel, rankRows } from '../lib/utils'
 import { sfx } from '../lib/sound'
+import { safe } from '../lib/errors'
 import { archiveFinishedMonths, listArchives } from '../services/store'
 
 export function LeaderboardTab({ teacher, students, events, onReload }: { teacher: Teacher; students: Student[]; events: PointEvent[]; onReload: () => void }) {
@@ -12,12 +13,10 @@ export function LeaderboardTab({ teacher, students, events, onReload }: { teache
   const [archiving, setArchiving] = useState(false)
 
   useEffect(() => {
-    ;(async () => {
-      const done = await archiveFinishedMonths(teacher.uid, students, events)
-      setArchives(done)
-      const listed = await listArchives(teacher.uid)
-      setArchives(listed)
-    })()
+    void safe(async () => {
+      await archiveFinishedMonths(teacher.uid, students, events)
+      setArchives(await listArchives(teacher.uid))
+    })
   }, [teacher.uid, students, events])
 
   const current = monthKey()

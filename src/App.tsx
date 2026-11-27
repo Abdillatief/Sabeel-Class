@@ -6,6 +6,8 @@ import { auth, db, isFirebaseConfigured } from './firebase'
 import { ADMIN_EMAIL, type AttendanceRecord, type PointEvent, type ReportSend, type SabeelClass, type Skill, type Student, type Teacher } from './types'
 import { Logo, LoadingScreen } from './components/Logo'
 import { LoginScreen } from './components/LoginScreen'
+import { Notice } from './components/Notice'
+import { notifyError, safe } from './lib/errors'
 import { StudentsTab, monthPoints } from './components/StudentsTab'
 import { AttendanceTab } from './components/AttendanceTab'
 import { LeaderboardTab } from './components/LeaderboardTab'
@@ -55,6 +57,7 @@ export default function App() {
   const [teacher, setTeacher] = useState<Teacher | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [dataLoading, setDataLoading] = useState(false)
+  const [loadError, setLoadError] = useState(false)
   const [loggedOut, setLoggedOut] = useState(false)
   const [tab, setTab] = useState<Tab>('students')
 
@@ -68,6 +71,7 @@ export default function App() {
 
   const loadData = useCallback(async (t: Teacher) => {
     setDataLoading(true)
+    setLoadError(false)
     try {
       const [cls, stu, skl, ev, att, snd] = await Promise.all([
         listClasses(t.uid),
@@ -81,6 +85,8 @@ export default function App() {
       if (t.role === 'admin') setAllTeachers(await listTeachers())
     } catch (e) {
       console.error('Failed to load data', e)
+      setLoadError(true)
+      notifyError(e)
     } finally {
       setDataLoading(false)
     }
@@ -144,15 +150,28 @@ export default function App() {
   }, [attendance])
 
   if (authLoading) return <LoadingScreen message="جارٍ التحقق من حسابك…" />
+  // The app is not ready yet (no backend connection). Teachers only ever
+  // see this calm, friendly screen — never technical details.
   if (!isFirebaseConfigured) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6 bg-sky-50 dark:bg-slate-950">
-        <div className="max-w-md rounded-3xl bg-white dark:bg-slate-900 p-8 shadow-sm ring-1 ring-sky-100 dark:ring-slate-800 text-center">
-          <Logo size={72} />
-          <h1 className="mt-4 text-xl font-bold">Sabeel Class — يحتاج إعداد Firebase</h1>
-          <p className="mt-2 text-sm text-slate-500 leading-relaxed">
-            انسخ <code dir="ltr">.env.example</code> إلى <code dir="ltr">.env</code> وأضف بيانات مشروع Firebase، ثم أعد البناء والنشر. خطوات الإعداد الكاملة في README.
+      <div className="relative min-h-screen flex items-center justify-center p-6 bg-sky-50 dark:bg-slate-950 overflow-hidden">
+        <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-sky-200/50 dark:bg-sky-900/30 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-amber-100/60 dark:bg-amber-900/20 blur-3xl" />
+        <div className="relative max-w-md w-full rounded-3xl bg-white/90 dark:bg-slate-900/90 backdrop-blur p-8 shadow-xl shadow-sky-900/5 ring-1 ring-sky-100 dark:ring-slate-800 text-center animate-fade-up">
+          <div className="animate-soft-pulse rounded-full inline-flex">
+            <Logo size={84} />
+          </div>
+          <h1 className="mt-5 text-2xl font-bold text-slate-800 dark:text-slate-100">Sabeel Class</h1>
+          <p className="mt-1 text-sm font-semibold text-sky-600 dark:text-sky-400">التطبيق قيد التجهيز</p>
+          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            نعمل على تجهيز التطبيق لك — حاول مرة أخرى بعد قليل، ولو استمرت المشكلة تواصل مع إدارة الأكاديمية.
           </p>
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-6 w-full rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 transition-all duration-200 active:scale-[0.98] shadow-lg shadow-sky-500/25"
+          >
+            إعادة المحاولة
+          </button>
         </div>
       </div>
     )
@@ -193,10 +212,13 @@ export default function App() {
           <p className="mt-2 text-sm text-slate-500">تواصل مع أدمن الأكاديمية، أو أعد إرسال الطلب.</p>
           <button
             onClick={async () => {
-              if (!db) return
-              await setDoc(doc(db, 'teachers', teacher.uid), { ...teacher, status: 'pending' }, { merge: true })
-              setTeacher({ ...teacher, status: 'pending' })
-              sfx.save()
+              const dbNow = db
+              if (!dbNow) return
+              await safe(async () => {
+                await setDoc(doc(dbNow, 'teachers', teacher.uid), { ...teacher, status: 'pending' }, { merge: true })
+                setTeacher({ ...teacher, status: 'pending' })
+                sfx.save()
+              })
             }}
             className="mt-6 w-full rounded-2xl bg-sky-500 text-white font-bold py-3"
           >
@@ -266,6 +288,12 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-6xl px-3 sm:px-4 py-4 sm:py-6">
+        {loadError && !dataLoading && (
+          <div className="mb-4 rounded-2xl bg-rose-50 dark:bg-rose-900/20 ring-1 ring-rose-100 dark:ring-rose-900/40 p-4 flex flex-wrap items-center gap-3 animate-fade-up">
+            <p className="flex-1 text-sm font-semibold text-rose-600 dark:text-rose-300">تعذّر تحميل بياناتك، تحقق من الاتصال وحاول مرة أخرى.</p>
+            <button onClick={() => loadData(teacher)} className="rounded-xl bg-rose-500 text-white px-4 py-2 text-sm font-bold">إعادة المحاولة</button>
+          </div>
+        )}
         {dataLoading ? (
           <LoadingScreen message="جارٍ تحميل فصولك وطلابك…" />
         ) : (
@@ -296,6 +324,7 @@ export default function App() {
       <footer className="pb-8 pt-2 text-center text-xs text-slate-400">
         Sabeel Class · أكاديمية سبيل · {new Date().getFullYear()} — نقاط شهر {month} · {students.reduce((s, st) => s + monthPoints(st.id, events, month), 0)} نقطة منحت هذا الشهر
       </footer>
+      <Notice />
     </div>
   )
 }

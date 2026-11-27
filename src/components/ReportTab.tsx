@@ -4,6 +4,7 @@ import type { AttendanceRecord, PointEvent, ReportSend, Student, Teacher } from 
 import { Avatar } from './Avatar'
 import { monthKey, monthLabel, normalizePhone, whatsappLink } from '../lib/utils'
 import { sfx } from '../lib/sound'
+import { safe } from '../lib/errors'
 import { logReportSend } from '../services/store'
 import { monthPoints } from './StudentsTab'
 
@@ -53,8 +54,10 @@ export function ReportTab({ teacher, students, events, attendance, sends, onRelo
 
   async function log(channel: ReportSend['channel']) {
     if (!student) return
-    await logReportSend(teacher.uid, { studentId: student.id, studentName: student.name, month, channel })
-    onReload()
+    await safe(async () => {
+      await logReportSend(teacher.uid, { studentId: student.id, studentName: student.name, month, channel })
+      onReload()
+    })
   }
 
   if (!student) {

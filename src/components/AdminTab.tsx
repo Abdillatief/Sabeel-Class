@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Check, ShieldCheck, X } from 'lucide-react'
 import type { Teacher } from '../types'
 import { sfx } from '../lib/sound'
+import { safe } from '../lib/errors'
 import { archiveFinishedMonths, setTeacherStatus } from '../services/store'
 import { monthKey } from '../lib/utils'
 
@@ -19,9 +20,11 @@ export function AdminTab({ teacherId, teachers, onReload, archiveData }: {
 
   async function setStatus(t: Teacher, status: Teacher['status']) {
     setBusy(t.id)
-    await setTeacherStatus(t.id, status)
-    sfx.save()
-    onReload()
+    await safe(async () => {
+      await setTeacherStatus(t.id, status)
+      sfx.save()
+      onReload()
+    })
     setBusy('')
   }
 
@@ -87,9 +90,11 @@ export function AdminTab({ teacherId, teachers, onReload, archiveData }: {
         <button
           onClick={async () => {
             setArchivedMsg('جارٍ الأرشفة…')
-            const done = await archiveFinishedMonths(teacherId, archiveData.students, archiveData.events)
-            setArchivedMsg(done.length ? `تمت أرشفة ${done.length} شهراً.` : 'لا توجد شهور منتهية بأحداث نقاط بعد.')
-            sfx.save()
+            await safe(async () => {
+              const done = await archiveFinishedMonths(teacherId, archiveData.students, archiveData.events)
+              setArchivedMsg(done.length ? `تمت أرشفة ${done.length} شهراً.` : 'لا توجد شهور منتهية بأحداث نقاط بعد.')
+              sfx.save()
+            })
           }}
           className="mt-3 rounded-xl bg-sky-500 text-white px-4 py-2 text-sm font-bold"
         >

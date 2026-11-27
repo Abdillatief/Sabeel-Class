@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import type { Skill, Teacher } from '../types'
 import { sfx } from '../lib/sound'
+import { safe } from '../lib/errors'
 import { createSkill, deleteSkill, updateSkill } from '../services/store'
 
 export function SkillsTab({ teacher, skills, onReload }: { teacher: Teacher; skills: Skill[]; onReload: () => void }) {
@@ -24,13 +25,12 @@ export function SkillsTab({ teacher, skills, onReload }: { teacher: Teacher; ski
                 type="number" min={1} max={50} value={sk.points}
                 onChange={async (e) => {
                   const v = Math.max(1, Math.min(50, Number(e.target.value) || 1))
-                  await updateSkill(sk.id, { points: v })
-                  onReload()
+                  await safe(async () => { await updateSkill(sk.id, { points: v }); onReload() })
                 }}
                 className="w-16 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-2 py-1.5 text-sm text-center outline-none focus:border-sky-400"
               />
             </label>
-            <button onClick={async () => { if (confirm(`حذف مهارة "${sk.name}"؟`)) { await deleteSkill(sk.id); sfx.delete(); onReload() } }} className="text-red-400 hover:text-red-500 p-1" aria-label={`حذف ${sk.name}`}><Trash2 size={16} /></button>
+            <button onClick={async () => { if (confirm(`حذف مهارة "${sk.name}"؟`)) { await safe(async () => { await deleteSkill(sk.id); sfx.delete(); onReload() }) } }} className="text-red-400 hover:text-red-500 p-1" aria-label={`حذف ${sk.name}`}><Trash2 size={16} /></button>
           </div>
         ))}
         {skills.length === 0 && <p className="text-sm text-slate-400">لا توجد مهارات بعد.</p>}
@@ -41,11 +41,13 @@ export function SkillsTab({ teacher, skills, onReload }: { teacher: Teacher; ski
           e.preventDefault()
           if (!name.trim()) return
           setBusy(true)
-          await createSkill(teacher.uid, name, Math.max(1, Math.min(50, points)))
-          setName('')
-          setPoints(3)
-          sfx.save()
-          onReload()
+          await safe(async () => {
+            await createSkill(teacher.uid, name, Math.max(1, Math.min(50, points)))
+            setName('')
+            setPoints(3)
+            sfx.save()
+            onReload()
+          })
           setBusy(false)
         }}
       >

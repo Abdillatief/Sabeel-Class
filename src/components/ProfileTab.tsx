@@ -3,6 +3,7 @@ import { LogOut, Star } from 'lucide-react'
 import type { AttendanceRecord, PointEvent, ReportSend, SabeelClass, Student, Teacher } from '../types'
 import { Logo } from './Logo'
 import { sfx } from '../lib/sound'
+import { safe } from '../lib/errors'
 import { updateTeacherProfile } from '../services/store'
 
 export function ProfileTab({ teacher, classes, students, events, attendance, sends, onReload, onLogout }: {
@@ -81,11 +82,13 @@ export function ProfileTab({ teacher, classes, students, events, attendance, sen
         <textarea value={bio} onChange={(e) => setBio(e.target.value)} placeholder="نبذة قصيرة عنك (اختياري)" rows={2} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-sky-400" />
         <button
           onClick={async () => {
-            await updateTeacherProfile(teacher.uid, { name: name.trim() || teacher.name, phone: phone.trim(), bio: bio.trim() })
-            setSaved(true)
-            setTimeout(() => setSaved(false), 2000)
-            sfx.save()
-            onReload()
+            await safe(async () => {
+              await updateTeacherProfile(teacher.uid, { name: name.trim() || teacher.name, phone: phone.trim(), bio: bio.trim() })
+              setSaved(true)
+              setTimeout(() => setSaved(false), 2000)
+              sfx.save()
+              onReload()
+            })
           }}
           className="rounded-xl bg-sky-500 text-white px-5 py-2.5 text-sm font-bold"
         >

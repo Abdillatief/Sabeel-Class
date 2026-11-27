@@ -4,6 +4,7 @@ import type { AttendanceMark, SabeelClass, Student, Teacher } from '../types'
 import { Avatar } from './Avatar'
 import { dateKey, formatDate } from '../lib/utils'
 import { sfx } from '../lib/sound'
+import { safe } from '../lib/errors'
 import { getAttendance, saveAttendance } from '../services/store'
 
 export function AttendanceTab({ teacher, classes, students, onReload }: { teacher: Teacher; classes: SabeelClass[]; students: Student[]; onReload: () => void }) {
@@ -18,12 +19,12 @@ export function AttendanceTab({ teacher, classes, students, onReload }: { teache
   const isToday = date === dateKey()
 
   useEffect(() => {
-    ;(async () => {
+    void safe(async () => {
       if (!activeClass) return
       const rec = await getAttendance(teacher.uid, activeClass.id, date)
       setMarks(rec?.marks ?? {})
       setSaved(Boolean(rec))
-    })()
+    })
   }, [teacher.uid, activeClass?.id, date])
 
   function mark(id: string, m: AttendanceMark) {
@@ -39,11 +40,13 @@ export function AttendanceTab({ teacher, classes, students, onReload }: { teache
     // silently counted as present.
     const full: Record<string, AttendanceMark> = {}
     for (const s of classStudents) full[s.id] = marks[s.id] ?? 'absent'
-    await saveAttendance(teacher.uid, activeClass.id, date, full)
-    setMarks(full)
-    setSaved(true)
-    sfx.save()
-    onReload()
+    await safe(async () => {
+      await saveAttendance(teacher.uid, activeClass.id, date, full)
+      setMarks(full)
+      setSaved(true)
+      sfx.save()
+      onReload()
+    })
     setBusy(false)
   }
 
