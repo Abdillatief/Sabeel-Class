@@ -18,13 +18,37 @@ import { isRunningInApp } from '../lib/isInApp'
 //   handed to the web sign-in below, so the whole app (data, rules, the
 //   signed-in session) works exactly as on the website.
 // - On the website: the usual Google popup.
+//
+// The Credential Manager sheet can fail — or never answer — on some
+// phones (no Google account on the device, old Play Services). When it
+// does, fall back to the classic Google sign-in screen, still inside the
+// app, which also lets the teacher add a Google account if the phone has
+// none. A hung attempt must never leave the button stuck.
+async function nativeIdToken(): Promise<string> {
+  const timeout = (ms: number) =>
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('sign-in timeout')), ms)
+    )
+  try {
+    const native = await Promise.race([
+      FirebaseAuthentication.signInWithGoogle(),
+      timeout(25_000),
+    ])
+    if (native.credential?.idToken) return native.credential.idToken
+  } catch {
+    // Fall through to the classic sign-in screen.
+  }
+  const classic = await Promise.race([
+    FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false }),
+    timeout(60_000),
+  ])
+  if (!classic.credential?.idToken) throw new Error('لم يصل تأكيد الدخول من جوجل، حاول مرة أخرى.')
+  return classic.credential.idToken
+}
+
 async function signInWithGoogle(auth: Auth): Promise<User> {
   if (Capacitor.isNativePlatform()) {
-    const native = await FirebaseAuthentication.signInWithGoogle({
-      customParameters: [{ key: 'prompt', value: 'select_account' }],
-    })
-    const idToken = native.credential?.idToken
-    if (!idToken) throw new Error('لم يصل تأكيد الدخول من جوجل، حاول مرة أخرى.')
+    const idToken = await nativeIdToken()
     const result = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken))
     return result.user
   }

@@ -107,4 +107,4 @@ export const AVATAR_COLORS = ['#7cc4e8', '#a5d8a7', '#ffd54f', '#f48fb1', '#b39d
 export const ADMIN_EMAIL = (import.meta.env.VITE_ADMIN_EMAIL as string | undefined)?.trim().toLowerCase() || 'prnccrft@gmail.com'
 
 // Shown on the download page and used as the Android versionName.
-export const APP_VERSION = '1.0.1'
+export const APP_VERSION = '1.0.2'
