@@ -10,7 +10,7 @@ export function DownloadTab({ onBack }: { onBack: () => void }) {
   // button, because the site answers missing files with the app page and
   // HEAD/GET can disagree about it, which hid the button even though the
   // APK was live.
-  const [apkSize, setApkSize] = useState('(10.5 م.ب)')
+  const [apkSize, setApkSize] = useState('(16.2 م.ب)')
 
   useEffect(() => {
     let alive = true
