@@ -16,9 +16,19 @@ function to<T>(id: string, data: DocumentData): T {
 }
 
 async function list<T>(coll: string, teacherId: string, orderField = 'createdAt'): Promise<T[]> {
-  const q = query(collection(mustDb(), coll), where('teacherId', '==', teacherId), orderBy(orderField, 'asc'))
+  // No orderBy() in the query: a where() on one field plus orderBy() on a
+  // different field needs a composite Firestore index, which a fresh
+  // project does not have — every such query fails outright. Teacher
+  // collections are small, so we sort in the app instead.
+  const q = query(collection(mustDb(), coll), where('teacherId', '==', teacherId))
   const snap = await getDocs(q)
-  return snap.docs.map((d) => to<T>(d.id, d.data()))
+  const rows = snap.docs.map((d) => to<T>(d.id, d.data()))
+  return rows.sort((a, b) => {
+    const av = (a as Record<string, unknown>)[orderField]
+    const bv = (b as Record<string, unknown>)[orderField]
+    if (typeof av === 'number' && typeof bv === 'number') return av - bv
+    return String(av ?? '').localeCompare(String(bv ?? ''))
+  })
 }
 
 // --- Teachers ---
@@ -128,9 +138,9 @@ export async function saveAttendance(teacherId: string, classId: string, date: s
   })
 }
 export async function listAttendance(teacherId: string): Promise<AttendanceRecord[]> {
-  const q = query(collection(mustDb(), 'attendance'), where('teacherId', '==', teacherId), orderBy('date', 'asc'))
+  const q = query(collection(mustDb(), 'attendance'), where('teacherId', '==', teacherId))
   const snap = await getDocs(q)
-  return snap.docs.map((d) => to<AttendanceRecord>(d.id, d.data()))
+  return snap.docs.map((d) => to<AttendanceRecord>(d.id, d.data())).sort((a, b) => a.date.localeCompare(b.date))
 }
 
 // --- Monthly archive ---
@@ -166,9 +176,9 @@ export async function archiveFinishedMonths(teacherId: string, students: Student
 }
 
 export async function listArchives(teacherId: string): Promise<MonthlyArchive[]> {
-  const q = query(collection(mustDb(), 'monthlyArchives'), where('teacherId', '==', teacherId), orderBy('month', 'desc'))
+  const q = query(collection(mustDb(), 'monthlyArchives'), where('teacherId', '==', teacherId))
   const snap = await getDocs(q)
-  return snap.docs.map((d) => to<MonthlyArchive>(d.id, d.data()))
+  return snap.docs.map((d) => to<MonthlyArchive>(d.id, d.data())).sort((a, b) => b.month.localeCompare(a.month))
 }
 
 // --- Report sends log ---
