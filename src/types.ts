@@ -26,8 +26,8 @@ export interface Student {
   teacherId: string
   classId: string
   name: string
-  avatar: number // 0-7 monster
-  avatarColor: string
+  avatar: number // 0-8 kid character, assigned randomly
+  avatarColor: string // legacy accent colour (ring), kept for old records
   parentName?: string
   parentPhone?: string // international digits, no '+', e.g. 2010...
   countryCode?: string // e.g. '20'
@@ -69,8 +69,8 @@ export interface AttendanceRecord {
 export interface ArchiveEntry {
   studentId: string
   studentName: string
-  avatar: number
-  avatarColor: string
+  avatar: number // 0-8 kid character
+  avatarColor: string // legacy accent colour, kept for old records
   points: number
   rank: number
 }

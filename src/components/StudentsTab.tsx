@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Award, Download, Minus, Plus, Search, Sparkles, Trash2, Undo2, Upload, X } from 'lucide-react'
+import { Award, Check, Dices, Download, Minus, Plus, Search, Sparkles, Trash2, Undo2, Upload, X } from 'lucide-react'
 import { AVATAR_COLORS, type PointEvent, type SabeelClass, type Skill, type Student, type Teacher } from '../types'
-import { Avatar, AvatarPicker } from './Avatar'
+import { Avatar, randomAvatar } from './Avatar'
+import { skillStyle } from '../lib/skillStyles'
 import { dateKey, downloadTextFile, monthKey, normalizePhone } from '../lib/utils'
 import { sfx } from '../lib/sound'
-import { safe } from '../lib/errors'
+import { notifyError, safe } from '../lib/errors'
 import { awardPoints, createClass, createStudent, deleteClass, deletePointEvent, deleteStudent, renameClass, updateStudent } from '../services/store'
 
 interface Props {
@@ -14,13 +15,16 @@ interface Props {
   skills: Skill[]
   events: PointEvent[]
   onReload: () => void
+  // Optimistic point updates: the tab patches the event list immediately
+  // (no full reload) and the save happens in the background.
+  onEventsChange: (updater: (prev: PointEvent[]) => PointEvent[]) => void
 }
 
 export function monthPoints(studentId: string, events: PointEvent[], month = monthKey()) {
   return events.filter((e) => e.studentId === studentId && e.month === month).reduce((s, e) => s + e.points, 0)
 }
 
-export function StudentsTab({ teacher, classes, students, skills, events, onReload }: Props) {
+export function StudentsTab({ teacher, classes, students, skills, events, onReload, onEventsChange }: Props) {
   const [classId, setClassId] = useState(classes[0]?.id ?? '')
   const [search, setSearch] = useState('')
   const [showAddClass, setShowAddClass] = useState(false)
@@ -32,6 +36,8 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
   const [celebrate, setCelebrate] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [floatBadge, setFloatBadge] = useState<{ key: number; points: number } | null>(null)
+  const [awardedSkill, setAwardedSkill] = useState<string | null>(null)
 
   const activeClass = classes.find((c) => c.id === classId) ?? classes[0]
   const classStudents = useMemo(
@@ -68,8 +74,8 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
         await createStudent(teacher.uid, {
           classId: activeClass.id,
           name,
-          avatar: added % 8,
-          avatarColor: AVATAR_COLORS[added % AVATAR_COLORS.length],
+          avatar: randomAvatar(),
+          avatarColor: AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
           parentName: parts[2] || '',
           parentPhone: phoneRaw ? normalizePhone(phoneRaw, '20') : '',
           countryCode: '20',
@@ -96,35 +102,50 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
     sfx.save()
   }
 
+  // Awarding is instant: the points update on screen FIRST, the save
+  // happens in the background, and if it fails the points roll back.
   async function handleAward(skill: Skill, deduct = false) {
     if (!awardStudent || !activeClass) return
     const points = deduct ? -skill.points : skill.points
-    await safe(async () => {
-      await awardPoints(teacher.uid, {
-        studentId: awardStudent.id,
-        classId: activeClass.id,
-        skillId: skill.id,
-        skillName: skill.name,
-        points,
-        month,
-        date: dateKey(),
+    const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    const ev: PointEvent = {
+      id: tempId, teacherId: teacher.uid, studentId: awardStudent.id, classId: activeClass.id,
+      skillId: skill.id, skillName: skill.name, points, month, date: dateKey(), createdAt: Date.now(),
+    }
+    onEventsChange((prev) => [...prev, ev])
+    setAwardedSkill(skill.id)
+    setTimeout(() => setAwardedSkill((cur) => (cur === skill.id ? null : cur)), 1200)
+    if (deduct) {
+      sfx.deduct()
+    } else {
+      sfx.award()
+      setCelebrate(true)
+      setTimeout(() => setCelebrate(false), 900)
+      setFloatBadge({ key: Date.now(), points })
+      setTimeout(() => setFloatBadge(null), 1100)
+    }
+    try {
+      const id = await awardPoints(teacher.uid, {
+        studentId: awardStudent.id, classId: activeClass.id, skillId: skill.id,
+        skillName: skill.name, points, month, date: dateKey(),
       })
-      if (deduct) sfx.deduct()
-      else {
-        sfx.award()
-        setCelebrate(true)
-        setTimeout(() => setCelebrate(false), 900)
-      }
-      onReload()
-    })
+      onEventsChange((prev) => prev.map((e) => (e.id === tempId ? { ...e, id } : e)))
+    } catch (e) {
+      // Saving failed: roll the points back so the screen never lies.
+      onEventsChange((prev) => prev.filter((e) => e.id !== tempId))
+      notifyError(e)
+    }
   }
 
   async function handleUndo(ev: PointEvent) {
-    await safe(async () => {
+    onEventsChange((prev) => prev.filter((e) => e.id !== ev.id))
+    sfx.delete()
+    try {
       await deletePointEvent(ev.id)
-      sfx.delete()
-      onReload()
-    })
+    } catch (e) {
+      onEventsChange((prev) => [...prev, ev].sort((a, b) => b.createdAt - a.createdAt))
+      notifyError(e)
+    }
   }
 
   const studentEvents = (id: string) => events.filter((e) => e.studentId === id).slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 5)
@@ -196,7 +217,7 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
               <div key={s.id} role="button" tabIndex={0}
                 onClick={() => { setAwardStudent(s); sfx.tap() }}
                 onKeyDown={(e) => { if (e.key === 'Enter') { setAwardStudent(s); sfx.tap() } }}
-                className={`animate-fade-up stagger-${(i % 5) + 1} relative rounded-3xl bg-white dark:bg-slate-900 p-4 text-center ring-1 ring-slate-200 dark:ring-slate-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition text-right cursor-pointer`}>
+                className={`animate-fade-up stagger-${(i % 5) + 1} relative rounded-3xl bg-white dark:bg-slate-900 p-4 text-center ring-1 ring-slate-200 dark:ring-slate-800 shadow-sm hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98] transition text-right cursor-pointer`}>
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 text-xs font-bold px-2.5 py-1">
                     <Sparkles size={12} /> {pts} نقطة
@@ -211,6 +232,9 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
                 <div className="mt-3 flex justify-center"><Avatar variant={s.avatar} color={s.avatarColor} size={64} /></div>
                 <p className="mt-2 font-bold text-slate-800 dark:text-slate-100 truncate">{s.name}</p>
                 <p className="text-xs text-slate-400 truncate">{s.parentName || '—'}</p>
+                <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-sky-500 text-white text-xs font-bold px-3.5 py-1.5 shadow-md shadow-sky-500/30 active:scale-95 transition">
+                  <Plus size={13} /> امنح نقاط
+                </span>
               </div>
             )
           })}
@@ -229,27 +253,41 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
               </div>
             )}
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+              <div className="relative flex items-center gap-3">
                 <Avatar variant={awardStudent.avatar} color={awardStudent.avatarColor} size={52} />
                 <div>
                   <p className="font-bold text-lg text-slate-800 dark:text-slate-100">{awardStudent.name}</p>
-                  <p className="text-sm text-sky-600 dark:text-sky-400 font-bold">{monthPoints(awardStudent.id, events, month)} نقطة هذا الشهر</p>
+                  <p key={monthPoints(awardStudent.id, events, month)} className="animate-pop text-sm text-sky-600 dark:text-sky-400 font-bold">{monthPoints(awardStudent.id, events, month)} نقطة هذا الشهر</p>
                 </div>
+                {floatBadge && (
+                  <span key={floatBadge.key} className="animate-float-up pointer-events-none absolute -top-2 right-0 rounded-full bg-amber-400 text-white text-sm font-bold px-3 py-1 shadow-lg">
+                    +{floatBadge.points}
+                  </span>
+                )}
               </div>
               <button onClick={() => setAwardStudent(null)} className="text-slate-400 p-1"><X size={20} /></button>
             </div>
 
             <p className="mt-5 font-semibold text-sm text-slate-600 dark:text-slate-300">امنح نقاط — اضغط على المهارة بقيمتها الثابتة</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              {skills.map((sk) => (
-                <div key={sk.id} className="flex items-center gap-1 rounded-2xl ring-1 ring-slate-200 dark:ring-slate-700 overflow-hidden">
-                  <button onClick={() => handleAward(sk)} className="flex-1 py-3 px-3 text-right hover:bg-sky-50 dark:hover:bg-sky-900/30 transition">
-                    <span className="block font-bold text-sm">{sk.name}</span>
-                    <span className="text-xs text-sky-600 dark:text-sky-400 font-bold">+{sk.points} نقاط</span>
-                  </button>
-                  <button onClick={() => handleAward(sk, true)} title="خصم" className="px-2 py-3 text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"><Minus size={16} /></button>
-                </div>
-              ))}
+              {skills.map((sk, i) => {
+                const st = skillStyle(sk.name, i)
+                const Icon = st.icon
+                const justAwarded = awardedSkill === sk.id
+                return (
+                  <div key={sk.id} className={`relative flex items-center gap-1 rounded-2xl ring-2 ${st.ring} bg-white dark:bg-slate-900 overflow-hidden shadow-sm active:scale-[0.98] transition`}>
+                    <button onClick={() => handleAward(sk)} className="flex min-h-14 flex-1 items-center gap-2.5 py-3 px-3 text-right hover:bg-sky-50 dark:hover:bg-sky-900/30 transition">
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${st.chip}`}><Icon size={18} /></span>
+                      <span className="min-w-0">
+                        <span className="block font-bold text-sm truncate">{sk.name}</span>
+                        <span className="text-xs text-sky-600 dark:text-sky-400 font-bold">+{sk.points} نقاط</span>
+                      </span>
+                      {justAwarded && <span className="animate-star-pop mr-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white"><Check size={14} /></span>}
+                    </button>
+                    <button onClick={() => handleAward(sk, true)} title="خصم" aria-label={`خصم نقاط ${sk.name}`} className="px-2.5 py-3 text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 border-r border-slate-100 dark:border-slate-800"><Minus size={16} /></button>
+                  </div>
+                )
+              })}
             </div>
             {skills.length === 0 && <p className="text-sm text-slate-400 mt-2">لا توجد مهارات بعد — أضفها من تبويب المهارات.</p>}
 
@@ -283,8 +321,8 @@ function AddStudentForm({ teacher, classId, onDone, onCancel }: { teacher: Teach
   const [parentName, setParentName] = useState('')
   const [phone, setPhone] = useState('')
   const [countryCode, setCountryCode] = useState('20')
-  const [avatar, setAvatar] = useState(0)
-  const [color, setColor] = useState(AVATAR_COLORS[0])
+  const [avatar, setAvatar] = useState(() => randomAvatar())
+  const [color, setColor] = useState(AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)])
   const [busy, setBusy] = useState(false)
 
   return (
@@ -306,7 +344,14 @@ function AddStudentForm({ teacher, classId, onDone, onCancel }: { teacher: Teach
       }}
     >
       <p className="font-bold">إضافة طالب</p>
-      <AvatarPicker value={avatar} color={color} onChange={setAvatar} onColorChange={setColor} />
+      <div className="flex items-center gap-3">
+        <Avatar variant={avatar} color={color} size={64} />
+        <div>
+          <p className="text-sm font-semibold">شخصية الطالب</p>
+          <p className="text-xs text-slate-400">تُختار عشوائياً لكل طالب.</p>
+          <button type="button" onClick={() => { setAvatar(randomAvatar()); setColor(AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)]); sfx.tap() }} className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-300 text-xs font-bold px-3 py-1.5 active:scale-95 transition"><Dices size={14} /> شخصية أخرى</button>
+        </div>
+      </div>
       <input value={name} onChange={(e) => setName(e.target.value)} placeholder="اسم الطالب *" required className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-sky-400" />
       <input value={parentName} onChange={(e) => setParentName(e.target.value)} placeholder="اسم ولي الأمر" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-sky-400" />
       <div className="flex gap-2">
@@ -335,7 +380,10 @@ function EditStudentButton({ student, teacherId, onDone }: { student: Student; t
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-4" onClick={() => setEditing(false)}>
       <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
         <p className="font-bold">تعديل بيانات الطالب</p>
-        <AvatarPicker value={avatar} color={color} onChange={setAvatar} onColorChange={setColor} />
+        <div className="flex items-center gap-3">
+          <Avatar variant={avatar} color={color} size={56} />
+          <button type="button" onClick={() => { setAvatar(randomAvatar()); sfx.tap() }} className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-300 text-xs font-bold px-3 py-1.5 active:scale-95 transition"><Dices size={14} /> شخصية عشوائية جديدة</button>
+        </div>
         <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm outline-none" />
         <input value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" placeholder="هاتف ولي الأمر" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm outline-none" />
         <div className="flex gap-2">

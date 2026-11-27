@@ -335,7 +335,7 @@ export default function App() {
               </div>
             )}
 
-            {tab === 'students' && <StudentsTab teacher={teacher} classes={classes} students={students} skills={skills} events={events} onReload={() => loadData(teacher)} />}
+            {tab === 'students' && <StudentsTab teacher={teacher} classes={classes} students={students} skills={skills} events={events} onReload={() => loadData(teacher)} onEventsChange={setEvents} />}
             {tab === 'attendance' && <AttendanceTab teacher={teacher} classes={classes} students={students} onReload={() => loadData(teacher)} />}
             {tab === 'leaderboard' && <LeaderboardTab teacher={teacher} students={students} events={events} onReload={() => loadData(teacher)} />}
             {tab === 'report' && <ReportTab teacher={teacher} students={students} events={events} attendance={attendance} sends={sends} onReload={() => loadData(teacher)} />}

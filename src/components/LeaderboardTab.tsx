@@ -65,7 +65,7 @@ export function LeaderboardTab({ teacher, students, events, onReload }: { teache
           <div className="grid grid-cols-3 gap-2 items-end">
             {[
               { row: top3[1], place: 2, h: 'h-20', icon: <Medal className="text-slate-400" size={20} /> },
-              { row: top3[0], place: 1, h: 'h-28', icon: <Crown className="text-amber-500" size={22} /> },
+              { row: top3[0], place: 1, h: 'h-28', icon: <Crown className="text-amber-500 animate-crown" size={22} /> },
               { row: top3[2], place: 3, h: 'h-16', icon: <Medal className="text-amber-700" size={20} /> },
             ].map(({ row, place, h, icon }) => (
               <div key={place} className="flex flex-col items-center animate-fade-up">
@@ -74,6 +74,7 @@ export function LeaderboardTab({ teacher, students, events, onReload }: { teache
                     <Avatar variant={row.avatar} color={row.color} size={place === 1 ? 64 : 52} />
                     <p className="mt-1 text-sm font-bold text-center truncate max-w-full">{row.name}</p>
                     <p className="text-xs text-sky-600 font-bold">{row.points} نقطة</p>
+                    {place === 1 && <span className="mt-1 rounded-full bg-amber-400 text-white text-[11px] font-bold px-2 py-0.5 shadow-sm">بطل الشهر</span>}
                   </>
                 ) : (
                   <p className="text-xs text-slate-400">—</p>
