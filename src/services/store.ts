@@ -1,6 +1,6 @@
 import {
   addDoc, collection, deleteDoc, doc, getDoc, getDocs, orderBy, query,
-  setDoc, updateDoc, where, type DocumentData,
+  setDoc, updateDoc, where, writeBatch, type DocumentData,
 } from 'firebase/firestore'
 import { db } from '../firebase'
 import { DEFAULT_SKILLS, type AttendanceRecord, type MonthlyArchive, type PointEvent, type ReportSend, type SabeelClass, type Skill, type Student, type Teacher } from '../types'
@@ -62,8 +62,28 @@ export async function createStudent(teacherId: string, data: Omit<Student, 'id' 
 export async function updateStudent(id: string, patch: Partial<Student>) {
   await updateDoc(doc(mustDb(), 'students', id), patch)
 }
-export async function deleteStudent(id: string) {
-  await deleteDoc(doc(mustDb(), 'students', id))
+
+// Delete a student AND everything tied to them: their point events and
+// their marks in every attendance sheet. Finished-month archives are
+// historical snapshots, so they are left untouched.
+export async function deleteStudent(id: string, teacherId: string) {
+  const db = mustDb()
+  const batch = writeBatch(db)
+  const events = await getDocs(query(collection(db, 'pointEvents'), where('studentId', '==', id)))
+  for (const d of events.docs) {
+    if (d.data().teacherId === teacherId) batch.delete(d.ref)
+  }
+  const sheets = await getDocs(query(collection(db, 'attendance'), where('teacherId', '==', teacherId)))
+  for (const d of sheets.docs) {
+    const marks = (d.data().marks ?? {}) as Record<string, string>
+    if (!(id in marks)) continue
+    const next = { ...marks }
+    delete next[id]
+    if (Object.keys(next).length === 0) batch.delete(d.ref)
+    else batch.update(d.ref, { marks: next })
+  }
+  batch.delete(doc(db, 'students', id))
+  await batch.commit()
 }
 
 // --- Skills ---

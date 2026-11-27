@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Award, Download, Minus, Plus, Search, Sparkles, Undo2, Upload, X } from 'lucide-react'
+import { Award, Download, Minus, Plus, Search, Sparkles, Trash2, Undo2, Upload, X } from 'lucide-react'
 import { AVATAR_COLORS, type PointEvent, type SabeelClass, type Skill, type Student, type Teacher } from '../types'
 import { Avatar, AvatarPicker } from './Avatar'
 import { dateKey, downloadTextFile, monthKey, normalizePhone } from '../lib/utils'
@@ -184,18 +184,25 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
           {classStudents.map((s, i) => {
             const pts = monthPoints(s.id, events, month)
             return (
-              <button key={s.id} onClick={() => { setAwardStudent(s); sfx.tap() }}
-                className={`animate-fade-up stagger-${(i % 5) + 1} rounded-3xl bg-white dark:bg-slate-900 p-4 text-center ring-1 ring-slate-200 dark:ring-slate-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition text-right`}>
+              <div key={s.id} role="button" tabIndex={0}
+                onClick={() => { setAwardStudent(s); sfx.tap() }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { setAwardStudent(s); sfx.tap() } }}
+                className={`animate-fade-up stagger-${(i % 5) + 1} relative rounded-3xl bg-white dark:bg-slate-900 p-4 text-center ring-1 ring-slate-200 dark:ring-slate-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition text-right cursor-pointer`}>
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 text-xs font-bold px-2.5 py-1">
                     <Sparkles size={12} /> {pts} نقطة
                   </span>
-                  <span className="text-[11px] text-slate-400">هذا الشهر</span>
+                  <span className="flex items-center gap-1">
+                    <span className="text-[11px] text-slate-400">هذا الشهر</span>
+                    <button title="حذف الطالب" aria-label={`حذف الطالب ${s.name}`}
+                      onClick={async (e) => { e.stopPropagation(); if (confirm(`حذف الطالب "${s.name}" نهائياً؟ سيتم حذف نقاطه وسجلات حضوره أيضاً.`)) { await deleteStudent(s.id, teacher.uid); sfx.delete(); onReload() } }}
+                      className="p-1.5 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition"><Trash2 size={15} /></button>
+                  </span>
                 </div>
                 <div className="mt-3 flex justify-center"><Avatar variant={s.avatar} color={s.avatarColor} size={64} /></div>
                 <p className="mt-2 font-bold text-slate-800 dark:text-slate-100 truncate">{s.name}</p>
                 <p className="text-xs text-slate-400 truncate">{s.parentName || '—'}</p>
-              </button>
+              </div>
             )
           })}
         </div>
@@ -252,7 +259,7 @@ export function StudentsTab({ teacher, classes, students, skills, events, onRelo
 
             <div className="mt-5 flex gap-2">
               <button onClick={() => { setAwardStudent(null); sfx.tap() }} className="flex-1 rounded-2xl bg-slate-100 dark:bg-slate-800 py-2.5 text-sm font-semibold">إغلاق</button>
-              <EditStudentButton student={awardStudent} onDone={onReload} />
+              <EditStudentButton student={awardStudent} teacherId={teacher.uid} onDone={onReload} />
             </div>
             <p className="mt-3 text-center text-xs text-slate-400 flex items-center justify-center gap-1"><Award size={12} /> اضغط على الطالب مرة أخرى في أي وقت لمنحه نقاطاً جديدة.</p>
           </div>
@@ -304,7 +311,7 @@ function AddStudentForm({ teacher, classId, onDone, onCancel }: { teacher: Teach
   )
 }
 
-function EditStudentButton({ student, onDone }: { student: Student; onDone: () => void }) {
+function EditStudentButton({ student, teacherId, onDone }: { student: Student; teacherId: string; onDone: () => void }) {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(student.name)
   const [phone, setPhone] = useState(student.parentPhone ?? '')
@@ -322,7 +329,7 @@ function EditStudentButton({ student, onDone }: { student: Student; onDone: () =
         <input value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" placeholder="هاتف ولي الأمر" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm outline-none" />
         <div className="flex gap-2">
           <button onClick={async () => { await updateStudent(student.id, { name: name.trim(), parentPhone: phone ? normalizePhone(phone, student.countryCode ?? '20') : '', avatar, avatarColor: color }); sfx.save(); setEditing(false); onDone() }} className="flex-1 rounded-xl bg-sky-500 text-white py-2 text-sm font-bold">حفظ</button>
-          <button onClick={async () => { if (confirm('حذف الطالب نهائياً؟')) { await deleteStudent(student.id); sfx.delete(); setEditing(false); onDone() } }} className="rounded-xl bg-red-50 dark:bg-red-900/20 text-red-500 px-4 py-2 text-sm font-bold">حذف</button>
+          <button onClick={async () => { if (confirm(`حذف الطالب "${student.name}" نهائياً؟ سيتم حذف نقاطه وسجلات حضوره أيضاً.`)) { await deleteStudent(student.id, teacherId); sfx.delete(); setEditing(false); onDone() } }} className="rounded-xl bg-red-50 dark:bg-red-900/20 text-red-500 px-4 py-2 text-sm font-bold">حذف</button>
         </div>
       </div>
     </div>
