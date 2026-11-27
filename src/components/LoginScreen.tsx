@@ -5,7 +5,7 @@ import { GoogleAuthProvider, signInWithCredential, signInWithPopup, type Auth, t
 import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { AlertCircle, Download } from 'lucide-react'
 import { auth, db, googleProvider, isFirebaseConfigured } from '../firebase'
-import { ADMIN_EMAIL, type Teacher } from '../types'
+import { ADMIN_EMAIL, APP_VERSION, type Teacher } from '../types'
 import { Logo } from './Logo'
 import { sfx } from '../lib/sound'
 import { friendlyError } from '../lib/errors'
@@ -19,36 +19,43 @@ import { isRunningInApp } from '../lib/isInApp'
 //   signed-in session) works exactly as on the website.
 // - On the website: the usual Google popup.
 //
-// The Credential Manager sheet can fail — or never answer — on some
-// phones (no Google account on the device, old Play Services). When it
-// does, fall back to the classic Google sign-in screen, still inside the
-// app, which also lets the teacher add a Google account if the phone has
-// none. A hung attempt must never leave the button stuck.
-async function nativeIdToken(): Promise<string> {
+// The classic Google sign-in screen goes FIRST: it opens the account
+// picker immediately on almost every phone, even one with no Google
+// account set up for Credential Manager. If it fails or hangs, the
+// Credential Manager sheet is tried next. A stage message is shown the
+// whole time, so the button never looks dead, and a failed sign-in
+// always ends with a clear message — never silence.
+async function nativeIdToken(onStage: (stage: string) => void): Promise<string> {
   const timeout = (ms: number) =>
     new Promise<never>((_, reject) =>
       setTimeout(() => reject(new Error('sign-in timeout')), ms)
     )
   try {
+    onStage('جارٍ فتح حسابات جوجل…')
+    const classic = await Promise.race([
+      FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false }),
+      timeout(60_000),
+    ])
+    if (classic.credential?.idToken) return classic.credential.idToken
+  } catch {
+    // Fall through to the Credential Manager sheet.
+  }
+  try {
+    onStage('جارٍ تجربة طريقة دخول أخرى…')
     const native = await Promise.race([
       FirebaseAuthentication.signInWithGoogle(),
       timeout(25_000),
     ])
     if (native.credential?.idToken) return native.credential.idToken
   } catch {
-    // Fall through to the classic sign-in screen.
+    // Fall through to the error below.
   }
-  const classic = await Promise.race([
-    FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false }),
-    timeout(60_000),
-  ])
-  if (!classic.credential?.idToken) throw new Error('لم يصل تأكيد الدخول من جوجل، حاول مرة أخرى.')
-  return classic.credential.idToken
+  throw new Error('لم يصل تأكيد الدخول من جوجل، حاول مرة أخرى.')
 }
 
-async function signInWithGoogle(auth: Auth): Promise<User> {
+async function signInWithGoogle(auth: Auth, onStage: (stage: string) => void): Promise<User> {
   if (Capacitor.isNativePlatform()) {
-    const idToken = await nativeIdToken()
+    const idToken = await nativeIdToken(onStage)
     const result = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken))
     return result.user
   }
@@ -61,6 +68,7 @@ async function signInWithGoogle(auth: Auth): Promise<User> {
 export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teacher: Teacher) => void; onShowDownload?: () => void }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [stage, setStage] = useState('جارٍ تسجيل الدخول…')
 
   async function handleGoogle() {
     if (!auth || !db) {
@@ -69,8 +77,9 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
     }
     setBusy(true)
     setError('')
+    setStage('جارٍ تسجيل الدخول…')
     try {
-      const user = await signInWithGoogle(auth)
+      const user = await signInWithGoogle(auth, setStage)
       // The email comes from the VERIFIED Google profile — never from a typed field.
       const email = (user.email || '').toLowerCase()
       const isAdmin = email === ADMIN_EMAIL
@@ -132,10 +141,10 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
           className="mt-8 w-full rounded-2xl bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-bold py-3.5 px-4 transition-all duration-200 active:scale-[0.98] shadow-lg shadow-sky-500/25 hover:shadow-xl hover:shadow-sky-500/25 flex items-center justify-center gap-3"
         >
           <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white text-sky-600 font-bold text-sm">G</span>
-          {busy ? 'جارٍ تسجيل الدخول…' : 'المتابعة بحساب جوجل'}
+          {busy ? stage : 'المتابعة بحساب جوجل'}
         </button>
 
-        <p className="mt-8 text-xs text-slate-400">Sabeel Class · أكاديمية سبيل</p>
+        <p className="mt-8 text-xs text-slate-400">Sabeel Class · أكاديمية سبيل · الإصدار {APP_VERSION}</p>
 
         {!isRunningInApp() && onShowDownload && (
           <button onClick={onShowDownload} className="mt-4 w-full rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-bold py-3 text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
