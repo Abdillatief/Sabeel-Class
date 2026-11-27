@@ -5,24 +5,23 @@ import { APP_VERSION } from '../types'
 // The app download page. It is only reachable from the browser — inside
 // the app itself (APK / installed PWA) this view is never shown.
 export function DownloadTab({ onBack }: { onBack: () => void }) {
-  const [apkReady, setApkReady] = useState<boolean | null>(null)
-  const [apkSize, setApkSize] = useState('')
+  // The APK ships with the site, so the button is always shown. The HEAD
+  // request only refines the displayed file size — it must never hide the
+  // button, because the site answers missing files with the app page and
+  // HEAD/GET can disagree about it, which hid the button even though the
+  // APK was live.
+  const [apkSize, setApkSize] = useState('(5 م.ب)')
 
   useEffect(() => {
     let alive = true
     fetch('/sabeel-class.apk', { method: 'HEAD', cache: 'no-store' })
       .then((r) => {
         if (!alive) return
-        // The site serves the app page (about 1 KB) for a missing file, so
-        // "OK" alone is not enough: the real APK is several megabytes.
         const len = r.headers.get('content-length')
         const size = len ? Number(len) : 0
-        setApkReady(r.ok && size > 1_000_000)
-        if (size > 1_000_000) setApkSize(`(${Math.round(size / 1024 / 1024)} م.ب)`)
+        if (r.ok && size > 1_000_000) setApkSize(`(${Math.round(size / 1024 / 1024)} م.ب)`)
       })
-      .catch(() => {
-        if (alive) setApkReady(false)
-      })
+      .catch(() => { /* keep the default size */ })
     return () => {
       alive = false
     }
@@ -58,23 +57,13 @@ export function DownloadTab({ onBack }: { onBack: () => void }) {
             ))}
           </div>
 
-          {apkReady === null && (
-            <p className="mt-6 rounded-2xl bg-slate-100 dark:bg-slate-800 py-3.5 text-sm font-semibold text-slate-500">جارٍ التحقق من نسخة التطبيق…</p>
-          )}
-          {apkReady === true && (
-            <a
-              href="/sabeel-class.apk"
-              download="Sabeel-Class.apk"
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold py-3.5 px-4 transition-all duration-200 active:scale-[0.98] shadow-lg shadow-sky-500/25"
-            >
-              <Download size={18} /> تحميل التطبيق (APK) {apkSize}
-            </a>
-          )}
-          {apkReady === false && (
-            <p className="mt-6 rounded-2xl bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 py-3.5 px-4 text-sm font-semibold">
-              نسخة التطبيق قيد التجهيز — ستتوفر للتحميل هنا قريباً.
-            </p>
-          )}
+          <a
+            href="/sabeel-class.apk"
+            download="Sabeel-Class.apk"
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold py-3.5 px-4 transition-all duration-200 active:scale-[0.98] shadow-lg shadow-sky-500/25"
+          >
+            <Download size={18} /> تحميل التطبيق (APK) {apkSize}
+          </a>
 
           <div className="mt-6 rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 text-right">
             <p className="flex items-center gap-1.5 font-bold text-sm"><Smartphone size={16} className="text-sky-500" /> طريقة التثبيت</p>
