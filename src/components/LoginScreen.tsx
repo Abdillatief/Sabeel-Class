@@ -8,7 +8,7 @@ import { auth, db, googleProvider, isFirebaseConfigured } from '../firebase'
 import { ADMIN_EMAIL, APP_VERSION, type Teacher } from '../types'
 import { Logo } from './Logo'
 import { sfx } from '../lib/sound'
-import { friendlyError, describeError } from '../lib/errors'
+import { friendlyError } from '../lib/errors'
 import { isRunningInApp } from '../lib/isInApp'
 
 // Google sign-in, the same verified account on every platform.
@@ -81,7 +81,6 @@ async function signInWithGoogle(auth: Auth, onStage: (stage: string) => void): P
 // Nothing else — no instructions, no lists.
 export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teacher: Teacher) => void; onShowDownload?: () => void }) {
   const [error, setError] = useState('')
-  const [errorDetails, setErrorDetails] = useState('')
   const [busy, setBusy] = useState(false)
   const [stage, setStage] = useState('جارٍ تسجيل الدخول…')
 
@@ -127,7 +126,6 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
     } catch (e) {
       console.error(e)
       setError(friendlyError(e))
-      setErrorDetails(`${lastStage} — ${describeError(e)}`)
       sfx.error()
     } finally {
       setBusy(false)
@@ -153,12 +151,6 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
               <AlertCircle size={17} className="mt-0.5 shrink-0" />
               <span>{error}</span>
             </p>
-            {errorDetails && (
-              <div className="mt-2 border-t border-rose-200/60 dark:border-rose-800/40 pt-2">
-                <p className="text-[11px] text-rose-500/80 dark:text-rose-300/70">تفاصيل الخطأ (مؤقتة، أرسلها لي):</p>
-                <p className="text-[11px] leading-relaxed text-rose-500/80 dark:text-rose-300/70 break-words select-text" dir="ltr" style={{ textAlign: 'left' }}>{errorDetails}</p>
-              </div>
-            )}
           </div>
         )}
 
