@@ -10,6 +10,10 @@ export function friendlyError(e: unknown): string {
       return 'أُغلقت نافذة تسجيل الدخول قبل إكمالها، جرّب مرة أخرى.'
     case 'auth/cancelled-popup-request':
       return 'تم إلغاء محاولة الدخول، جرّب مرة أخرى.'
+    case 'auth/invalid-credential':
+      return 'بيانات الدخول غير صالحة، جرّب مرة أخرى أو تواصل مع إدارة الأكاديمية.'
+    case 'auth/popup-blocked':
+      return 'المتصفح منع نافذة الدخول، حاول مرة أخرى.'
     case 'auth/unauthorized-domain':
       return 'تسجيل الدخول غير متاح من هذا الرابط حالياً، جرّب لاحقاً أو تواصل مع إدارة الأكاديمية.'
     case 'auth/operation-not-allowed':
@@ -33,6 +37,33 @@ export function friendlyError(e: unknown): string {
     default:
       return 'حدث خطأ غير متوقع، حاول مرة أخرى.'
   }
+}
+
+/**
+ * A compact diagnostic string for an error (code + message), used ONLY
+ * in the temporary sign-in diagnostic line so the real failure can be
+ * reported back. Never shown as the main message.
+ */
+export function describeError(e: unknown): string {
+  const oneLine = (x: unknown): string => {
+    if (x == null) return 'unknown'
+    const code = (x as { code?: unknown } | null)?.code
+    const message = (x as { message?: unknown } | null)?.message
+    const parts: string[] = []
+    if (typeof code === 'string' && code) parts.push(code)
+    if (typeof message === 'string' && message) parts.push(message)
+    if (parts.length === 0) parts.push(String(x))
+    return parts.join(' — ')
+  }
+  const classic = (e as { classicError?: unknown } | null)?.classicError
+  const cm = (e as { cmError?: unknown } | null)?.cmError
+  if (classic !== undefined || cm !== undefined) {
+    const parts: string[] = []
+    if (classic !== undefined) parts.push('classic: ' + oneLine(classic))
+    if (cm !== undefined) parts.push('cm: ' + oneLine(cm))
+    return parts.join(' | ').slice(0, 240)
+  }
+  return oneLine(e).slice(0, 240)
 }
 
 /** Show a friendly toast for a failure. Never shows raw error text. */

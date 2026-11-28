@@ -8,7 +8,7 @@ import { auth, db, googleProvider, isFirebaseConfigured } from '../firebase'
 import { ADMIN_EMAIL, APP_VERSION, type Teacher } from '../types'
 import { Logo } from './Logo'
 import { sfx } from '../lib/sound'
-import { friendlyError } from '../lib/errors'
+import { friendlyError, describeError } from '../lib/errors'
 import { isRunningInApp } from '../lib/isInApp'
 
 // Google sign-in, the same verified account on every platform.
@@ -25,11 +25,17 @@ import { isRunningInApp } from '../lib/isInApp'
 // Credential Manager sheet is tried next. A stage message is shown the
 // whole time, so the button never looks dead, and a failed sign-in
 // always ends with a clear message — never silence.
+//
+// DIAGNOSTIC (temporary, v1.0.4): the real native errors are KEPT and
+// shown in a small details line under the sign-in error, so the exact
+// failure can be reported instead of guessed. Remove the details line
+// once the cause is found.
 async function nativeIdToken(onStage: (stage: string) => void): Promise<string> {
   const timeout = (ms: number) =>
     new Promise<never>((_, reject) =>
       setTimeout(() => reject(new Error('sign-in timeout')), ms)
     )
+  let classicError: unknown
   try {
     onStage('جارٍ فتح حسابات جوجل…')
     const classic = await Promise.race([
@@ -37,9 +43,11 @@ async function nativeIdToken(onStage: (stage: string) => void): Promise<string> 
       timeout(60_000),
     ])
     if (classic.credential?.idToken) return classic.credential.idToken
-  } catch {
+  } catch (err) {
+    classicError = err
     // Fall through to the Credential Manager sheet.
   }
+  let cmError: unknown
   try {
     onStage('جارٍ تجربة طريقة دخول أخرى…')
     const native = await Promise.race([
@@ -47,10 +55,16 @@ async function nativeIdToken(onStage: (stage: string) => void): Promise<string> 
       timeout(25_000),
     ])
     if (native.credential?.idToken) return native.credential.idToken
-  } catch {
+  } catch (err) {
+    cmError = err
     // Fall through to the error below.
   }
-  throw new Error('لم يصل تأكيد الدخول من جوجل، حاول مرة أخرى.')
+  // Keep the real failures on the thrown error: the login screen shows
+  // them in the diagnostic line instead of swallowing them.
+  const err = new Error('native sign-in failed') as Error & { classicError?: unknown; cmError?: unknown }
+  err.classicError = classicError
+  err.cmError = cmError
+  throw err
 }
 
 async function signInWithGoogle(auth: Auth, onStage: (stage: string) => void): Promise<User> {
@@ -67,6 +81,7 @@ async function signInWithGoogle(auth: Auth, onStage: (stage: string) => void): P
 // Nothing else — no instructions, no lists.
 export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teacher: Teacher) => void; onShowDownload?: () => void }) {
   const [error, setError] = useState('')
+  const [errorDetails, setErrorDetails] = useState('')
   const [busy, setBusy] = useState(false)
   const [stage, setStage] = useState('جارٍ تسجيل الدخول…')
 
@@ -77,9 +92,12 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
     }
     setBusy(true)
     setError('')
+    setErrorDetails('')
     setStage('جارٍ تسجيل الدخول…')
+    let lastStage = 'جارٍ تسجيل الدخول…'
+    const onStage = (s: string) => { lastStage = s; setStage(s) }
     try {
-      const user = await signInWithGoogle(auth, setStage)
+      const user = await signInWithGoogle(auth, onStage)
       // The email comes from the VERIFIED Google profile — never from a typed field.
       const email = (user.email || '').toLowerCase()
       const isAdmin = email === ADMIN_EMAIL
@@ -109,6 +127,7 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
     } catch (e) {
       console.error(e)
       setError(friendlyError(e))
+      setErrorDetails(`${lastStage} — ${describeError(e)}`)
       sfx.error()
     } finally {
       setBusy(false)
@@ -129,10 +148,18 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">سجّل دخولك بحساب جوجل للمتابعة</p>
 
         {error && (
-          <p className="mt-6 rounded-2xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 text-sm p-3.5 flex items-start gap-2 text-right animate-fade-up">
-            <AlertCircle size={17} className="mt-0.5 shrink-0" />
-            <span>{error}</span>
-          </p>
+          <div className="mt-6 rounded-2xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 p-3.5 animate-fade-up text-right">
+            <p className="text-sm flex items-start gap-2">
+              <AlertCircle size={17} className="mt-0.5 shrink-0" />
+              <span>{error}</span>
+            </p>
+            {errorDetails && (
+              <div className="mt-2 border-t border-rose-200/60 dark:border-rose-800/40 pt-2">
+                <p className="text-[11px] text-rose-500/80 dark:text-rose-300/70">تفاصيل الخطأ (مؤقتة، أرسلها لي):</p>
+                <p className="text-[11px] leading-relaxed text-rose-500/80 dark:text-rose-300/70 break-words select-text" dir="ltr" style={{ textAlign: 'left' }}>{errorDetails}</p>
+              </div>
+            )}
+          </div>
         )}
 
         <button
