@@ -91,7 +91,6 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
     }
     setBusy(true)
     setError('')
-    setErrorDetails('')
     setStage('جارٍ تسجيل الدخول…')
     let lastStage = 'جارٍ تسجيل الدخول…'
     const onStage = (s: string) => { lastStage = s; setStage(s) }
