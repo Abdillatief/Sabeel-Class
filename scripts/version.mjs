@@ -10,17 +10,25 @@
  * Usage:
  *   node scripts/version.mjs          sync every target from version.json
  *   node scripts/version.mjs --bump   versionCode +1 and patch +1, then sync
+ *   node scripts/version.mjs --check  change nothing; exit 1 if any target drifted
  *
- * `npm run build` and `npm run dev` run the sync automatically, so a release
- * only needs the number in version.json (or one `npm run version:bump`).
+ * `npm run build` and `npm run dev` run the sync automatically, and `lint`
+ * runs --check, so a hand-edited generated file or a stale number fails CI
+ * instead of shipping.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const versionPath = join(root, 'version.json')
+const check = process.argv.includes('--check')
 const bump = process.argv.includes('--bump')
+
+if (check && bump) {
+  console.error('Use either --check or --bump, not both.')
+  process.exit(1)
+}
 
 const semver = /^\d+\.\d+\.\d+$/
 const raw = JSON.parse(readFileSync(versionPath, 'utf8'))
@@ -45,47 +53,71 @@ if (bump) {
   console.log(`version.json bumped to ${versionName} (${versionCode})`)
 }
 
-// 1) The app itself.
-writeFileSync(
-  join(root, 'src', 'version.ts'),
-  [
-    '// Generated from version.json by scripts/version.mjs — do not edit.',
-    '// Run `npm run version:sync` (or any build) after changing version.json.',
-    `export const APP_VERSION = '${versionName}'`,
-    `export const APP_VERSION_CODE = ${versionCode}`,
-    '',
-  ].join('\n'),
-)
-
-// 2) The manifest installed APKs check on every launch/resume.
-writeFileSync(
-  join(root, 'public', 'apk-version.json'),
-  `${JSON.stringify(
-    {
-      versionCode,
-      versionName,
-      url: 'https://sabeel-class.pages.dev/sabeel-class.apk',
-      notes,
-    },
-    null,
-    2,
-  )}\n`,
-)
-
-// 3) The Android build numbers.
+const versionTsPath = join(root, 'src', 'version.ts')
+const manifestPath = join(root, 'public', 'apk-version.json')
 const gradlePath = join(root, 'android', 'app', 'build.gradle')
-if (existsSync(gradlePath)) {
-  const gradle = readFileSync(gradlePath, 'utf8')
-  const patched = gradle
+const pkgPath = join(root, 'package.json')
+
+const versionTs = [
+  '// Generated from version.json by scripts/version.mjs — do not edit.',
+  '// Run `npm run version:sync` (or any build) after changing version.json.',
+  `export const APP_VERSION = '${versionName}'`,
+  `export const APP_VERSION_CODE = ${versionCode}`,
+  '',
+].join('\n')
+
+const manifestJson = `${JSON.stringify(
+  {
+    versionCode,
+    versionName,
+    url: 'https://sabeel-class.pages.dev/sabeel-class.apk',
+    notes,
+  },
+  null,
+  2,
+)}\n`
+
+function patchGradle(source) {
+  return source
     .replace(/versionCode\s+\d+/, `versionCode ${versionCode}`)
     .replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`)
-  if (patched !== gradle) writeFileSync(gradlePath, patched)
 }
 
-// 4) npm metadata (kept in step so nothing keeps a second version).
-const pkgPath = join(root, 'package.json')
-const pkg = readFileSync(pkgPath, 'utf8')
-const patchedPkg = pkg.replace(/"version"\s*:\s*"[^"]*"/, `"version": "${versionName}"`)
-if (patchedPkg !== pkg) writeFileSync(pkgPath, patchedPkg)
+function patchPackage(source) {
+  return source.replace(/"version"\s*:\s*"[^"]*"/, `"version": "${versionName}"`)
+}
 
-console.log(`Synced version ${versionName} (${versionCode}) to app, manifest, Android and package.json`)
+const targets = [
+  { path: versionTsPath, next: versionTs },
+  { path: manifestPath, next: manifestJson },
+]
+if (existsSync(gradlePath)) {
+  targets.push({ path: gradlePath, next: patchGradle(readFileSync(gradlePath, 'utf8')) })
+}
+if (existsSync(pkgPath)) {
+  targets.push({ path: pkgPath, next: patchPackage(readFileSync(pkgPath, 'utf8')) })
+}
+
+const eol = (text) => text.replace(/\r\n/g, '\n')
+
+if (check) {
+  const stale = targets.filter(({ path, next }) => {
+    const current = existsSync(path) ? readFileSync(path, 'utf8') : ''
+    return eol(current) !== eol(next)
+  })
+  if (stale.length > 0) {
+    console.error(
+      `Version drift: version.json says ${versionName} (${versionCode}), but these files disagree:`,
+    )
+    for (const { path } of stale) console.error(`  ✗ ${relative(root, path)}`)
+    console.error('Run `npm run version:sync` (or `npm run version:bump` for a release) and commit the result.')
+    process.exit(1)
+  }
+  console.log(`Version ${versionName} (${versionCode}) is in sync with every generated target`)
+} else {
+  for (const { path, next } of targets) {
+    const current = existsSync(path) ? readFileSync(path, 'utf8') : ''
+    if (current !== next) writeFileSync(path, next)
+  }
+  console.log(`Synced version ${versionName} (${versionCode}) to app, manifest, Android and package.json`)
+}
