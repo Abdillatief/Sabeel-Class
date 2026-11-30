@@ -1,26 +1,26 @@
 {
   "project_info": {
-    "project_number": "96639436999",
-    "project_id": "sabeel-meet",
-    "storage_bucket": "sabeel-meet.firebasestorage.app"
+    "project_number": "223958497423",
+    "project_id": "sabeelclass",
+    "storage_bucket": "sabeelclass.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:96639436999:android:03062afda1d945f96e56e2",
+        "mobilesdk_app_id": "1:223958497423:web:7be4d6d4c8eaa75d4658fa",
         "android_client_info": {
           "package_name": "com.sabeel.sabeelclass"
         }
       },
       "oauth_client": [
         {
-          "client_id": "96639436999-1pijnjan5r2m5p0ol410ld21aqkfvnch.apps.googleusercontent.com",
+          "client_id": "223958497423-gs798egdq916nfdek9fckd3p73onhic8.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyCYfd5zA0B4YrcXVstlEmyGko96LTSgCtk"
+          "current_key": "AIzaSyAl8elHH5Epa7SvrcpZsXGQ1GRn6IKkH0Q"
         }
       ],
       "services": {
