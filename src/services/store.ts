@@ -3,7 +3,7 @@ import {
   setDoc, updateDoc, where, writeBatch, type DocumentData,
 } from 'firebase/firestore'
 import { db } from '../firebase'
-import { DEFAULT_SKILLS, type AttendanceRecord, type MonthlyArchive, type PointEvent, type ReportSend, type SabeelClass, type Skill, type Student, type Teacher } from '../types'
+import { DEFAULT_NEEDS_WORK, DEFAULT_SKILLS, type AttendanceRecord, type MonthlyArchive, type PointEvent, type ReportSend, type SabeelClass, type Skill, type Student, type Teacher } from '../types'
 import { monthKey, rankRows } from '../lib/utils'
 
 function mustDb() {
@@ -101,7 +101,7 @@ export const listSkills = (teacherId: string) => list<Skill>('skills', teacherId
 export async function ensureDefaultSkills(teacherId: string) {
   const existing = await listSkills(teacherId)
   if (existing.length > 0) return existing
-  for (const s of DEFAULT_SKILLS) {
+  for (const s of [...DEFAULT_SKILLS, ...DEFAULT_NEEDS_WORK]) {
     await addDoc(collection(mustDb(), 'skills'), { teacherId, name: s.name, points: s.points, createdAt: Date.now() })
   }
   return listSkills(teacherId)
@@ -125,6 +125,33 @@ export async function awardPoints(teacherId: string, ev: Omit<PointEvent, 'id' |
 }
 export async function deletePointEvent(id: string) {
   await deleteDoc(doc(mustDb(), 'pointEvents', id))
+}
+
+// Whole-class / multi-student awarding writes every point in ONE batch, so a
+// class of 40 costs a single round trip instead of 40 sequential ones.
+export async function awardPointsBatch(teacherId: string, rows: Array<Omit<PointEvent, 'id' | 'teacherId' | 'createdAt'>>) {
+  const database = mustDb()
+  const batch = writeBatch(database)
+  const ids: string[] = []
+  const createdAt = Date.now()
+  for (const row of rows) {
+    const ref = doc(collection(database, 'pointEvents'))
+    // Firestore rejects `undefined` field values, so an empty note must be
+    // omitted rather than written as undefined.
+    const { note, ...rest } = row
+    batch.set(ref, { ...rest, ...(note ? { note } : {}), teacherId, createdAt })
+    ids.push(ref.id)
+  }
+  await batch.commit()
+  return ids
+}
+
+export async function deletePointEvents(ids: string[]) {
+  if (ids.length === 0) return
+  const database = mustDb()
+  const batch = writeBatch(database)
+  for (const id of ids) batch.delete(doc(database, 'pointEvents', id))
+  await batch.commit()
 }
 
 // --- Attendance ---

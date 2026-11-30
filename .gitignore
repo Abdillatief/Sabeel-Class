@@ -3,3 +3,15 @@ dist
 .env
 .env.local
 .DS_Store
+
+# Android build output
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+*.jks
+*.keystore
+build-apk.bat
+android/gradle-build.log

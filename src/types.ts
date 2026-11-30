@@ -38,7 +38,7 @@ export interface Skill {
   id: string
   teacherId: string
   name: string
-  points: number // 1-50
+  points: number // signed: 1..50 for a positive skill, -1..-50 for a "needs work" skill
   createdAt: number
 }
 
@@ -53,6 +53,7 @@ export interface PointEvent {
   month: string // YYYY-MM
   createdAt: number
   date: string // YYYY-MM-DD
+  note?: string // optional note the teacher attaches to a point
 }
 
 export type AttendanceMark = 'present' | 'late' | 'absent'
@@ -102,9 +103,18 @@ export const DEFAULT_SKILLS: Array<{ name: string; points: number }> = [
   { name: 'المشاركة', points: 2 },
 ]
 
+// Seeded only for a brand-new teacher, next to the positive skills above, so
+// the board opens with both feedback tabs populated (like ClassDojo).
+export const DEFAULT_NEEDS_WORK: Array<{ name: string; points: number }> = [
+  { name: 'عدم الحفظ', points: -2 },
+  { name: 'عدم الحضور', points: -2 },
+  { name: 'إهمال الواجب', points: -2 },
+  { name: 'عدم المشاركة', points: -1 },
+]
+
 export const AVATAR_COLORS = ['#7cc4e8', '#a5d8a7', '#ffd54f', '#f48fb1', '#b39ddb', '#ffab91', '#80cbc4', '#90caf9']
 
 export const ADMIN_EMAIL = (import.meta.env.VITE_ADMIN_EMAIL as string | undefined)?.trim().toLowerCase() || 'prnccrft@gmail.com'
 
 // Shown on the download page and used as the Android versionName.
-export const APP_VERSION = '1.0.6'
+export const APP_VERSION = '1.0.7'

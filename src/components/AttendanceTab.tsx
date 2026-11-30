@@ -65,7 +65,7 @@ export function AttendanceTab({ teacher, classes, students, onReload }: { teache
       )}
       <div className="flex flex-wrap gap-2 items-center">
         {classes.map((c) => (
-          <button key={c.id} onClick={() => setClassId(c.id)} className={`rounded-full px-4 py-2 text-sm font-semibold ${c.id === activeClass?.id ? 'bg-sky-500 text-white' : 'bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-700'}`}>{c.name}</button>
+          <button key={c.id} onClick={() => setClassId(c.id)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${c.id === activeClass?.id ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-white text-slate-500 ring-1 ring-slate-200 hover:text-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'}`}>{c.name}</button>
         ))}
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm outline-none" />
       </div>

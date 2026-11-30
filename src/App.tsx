@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import { doc, setDoc } from 'firebase/firestore'
-import { LogOut, Moon, Star, Sun, Volume2, VolumeX } from 'lucide-react'
+import { Download, LogOut, Moon, Sun, Volume2, VolumeX } from 'lucide-react'
 import { auth, db, isFirebaseConfigured } from './firebase'
 import { ADMIN_EMAIL, type AttendanceRecord, type PointEvent, type ReportSend, type SabeelClass, type Skill, type Student, type Teacher } from './types'
 import { Logo, LoadingScreen } from './components/Logo'
@@ -12,7 +12,7 @@ import { Onboarding, isOnboarded } from './components/Onboarding'
 import { DownloadTab } from './components/DownloadTab'
 import { isRunningInApp } from './lib/isInApp'
 import { notifyError, safe } from './lib/errors'
-import { StudentsTab, monthPoints } from './components/StudentsTab'
+import { PointsBoard } from './components/PointsBoard'
 import { AttendanceTab } from './components/AttendanceTab'
 import { LeaderboardTab } from './components/LeaderboardTab'
 import { ReportTab } from './components/ReportTab'
@@ -20,7 +20,6 @@ import { SkillsTab } from './components/SkillsTab'
 import { ProfileTab } from './components/ProfileTab'
 import { AdminTab } from './components/AdminTab'
 import { isMuted, setMuted, sfx } from './lib/sound'
-import { dateKey, monthKey } from './lib/utils'
 import {
   ensureDefaultSkills, getTeacher, listAttendance, listClasses, listPointEvents,
   listReportSends, listSkills, listStudents, listTeachers,
@@ -29,12 +28,12 @@ import {
 type Tab = 'students' | 'attendance' | 'leaderboard' | 'report' | 'skills' | 'profile' | 'admin'
 
 const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'students', label: 'الطلاب والنقاط' },
+  { id: 'students', label: 'الحلقة' },
   { id: 'attendance', label: 'الحضور' },
   { id: 'leaderboard', label: 'المتصدرون' },
-  { id: 'report', label: 'تقرير ولي الأمر' },
+  { id: 'report', label: 'التقارير' },
   { id: 'skills', label: 'المهارات' },
-  { id: 'profile', label: 'ملفي الشخصي' },
+  { id: 'profile', label: 'حسابي' },
 ]
 
 function useTheme() {
@@ -144,22 +143,6 @@ export default function App() {
     sfx.tap()
   }
 
-  // Weekly summary + star of the week (last 7 days)
-  const weekSummary = useMemo(() => {
-    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000
-    const weekEvents = events.filter((e) => e.createdAt >= weekAgo)
-    const totals = new Map<string, number>()
-    for (const e of weekEvents) totals.set(e.studentId, (totals.get(e.studentId) ?? 0) + e.points)
-    const top = [...totals.entries()].sort((a, b) => b[1] - a[1])[0]
-    const star = top ? students.find((s) => s.id === top[0]) : undefined
-    return { points: weekEvents.filter((e) => e.points > 0).reduce((s, e) => s + e.points, 0), star, starPoints: top?.[1] ?? 0 }
-  }, [events, students])
-
-  const todayDone = useMemo(() => {
-    const today = dateKey()
-    return attendance.some((a) => a.date === today)
-  }, [attendance])
-
   // The download page is browser-only: inside the app it never appears.
   if (showDownload && !inApp) return <DownloadTab onBack={() => setShowDownload(false)} />
 
@@ -263,20 +246,30 @@ export default function App() {
     }} />
   }
 
-  const tabs = teacher.role === 'admin' ? [...TABS, { id: 'admin' as Tab, label: 'إدارة الأكاديمية' }] : TABS
-  const month = monthKey()
+  const tabs = teacher.role === 'admin' ? [...TABS, { id: 'admin' as Tab, label: 'الأكاديمية' }] : TABS
+  const pendingCount = allTeachers.filter((x) => x.status === 'pending').length
 
   return (
-    <div className="min-h-screen bg-sky-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100">
+    <div className="app-pattern min-h-screen text-slate-800 dark:text-slate-100">
       {showTour && <Onboarding teacher={teacher} onDone={() => setShowTour(false)} />}
-      <header className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-sky-100 dark:border-slate-800">
-        <div className="mx-auto max-w-6xl px-3 sm:px-4 py-2.5 flex items-center gap-2 sm:gap-3">
-          <Logo size={42} />
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+        <div className="mx-auto flex max-w-6xl items-center gap-2.5 px-3 py-2.5 sm:px-4">
+          <Logo size={38} />
           <div className="min-w-0">
-            <p className="font-bold leading-tight truncate">Sabeel Class</p>
-            <p className="text-[11px] text-slate-400 truncate">أكاديمية سبيل · {teacher.name}</p>
+            <p className="truncate text-sm font-semibold leading-tight">Sabeel Class</p>
+            <p className="truncate text-[11px] text-slate-400">{teacher.name}</p>
           </div>
-          <div className="mr-auto flex items-center gap-1.5">
+          <div className="mr-auto flex items-center gap-0.5">
+            {!inApp && (
+              <button
+                onClick={() => { setShowDownload(true); sfx.tap() }}
+                aria-label="تحميل التطبيق"
+                title="تحميل التطبيق"
+                className="p-2 rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <Download size={18} />
+              </button>
+            )}
             <button
               onClick={() => { const m = !muted; setMuted(m); setMutedState(m); if (!m) sfx.tap() }}
               className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
@@ -302,30 +295,33 @@ export default function App() {
               <LogOut size={18} />
               <span className="hidden sm:inline">خروج</span>
             </button>
-            {teacher.photoURL && <img src={teacher.photoURL} alt="" className="h-8 w-8 rounded-full object-cover ring-1 ring-sky-200" referrerPolicy="no-referrer" />}
+            {teacher.photoURL && (
+              <img
+                src={teacher.photoURL}
+                alt=""
+                className="mr-1 h-8 w-8 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700"
+                referrerPolicy="no-referrer"
+              />
+            )}
           </div>
         </div>
-        <nav className="mx-auto max-w-6xl px-3 sm:px-4 pb-2 flex gap-1.5 overflow-x-auto">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => { setTab(t.id); sfx.tap() }}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${tab === t.id ? 'bg-sky-500 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-sky-100 dark:hover:bg-sky-900/40'}`}
-            >
-              {t.label}
-              {t.id === 'admin' && allTeachers.filter((x) => x.status === 'pending').length > 0 && (
-                <span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white text-[11px]">{allTeachers.filter((x) => x.status === 'pending').length}</span>
-              )}
-            </button>
-          ))}
-          {!inApp && (
-            <button
-              onClick={() => { setShowDownload(true); sfx.tap() }}
-              className="shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 hover:bg-amber-200 dark:hover:bg-amber-900/60"
-            >
-              تحميل التطبيق
-            </button>
-          )}
+        <nav className="mx-auto flex max-w-6xl items-end gap-0.5 overflow-x-auto px-2 sm:px-3" aria-label="أقسام التطبيق">
+          {tabs.map((t) => {
+            const active = tab === t.id
+            return (
+              <button
+                key={t.id}
+                onClick={() => { setTab(t.id); sfx.tap() }}
+                className={`relative shrink-0 whitespace-nowrap px-3 py-2.5 text-[13px] font-bold transition ${active ? 'text-sky-600 dark:text-sky-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
+              >
+                {t.label}
+                {t.id === 'admin' && pendingCount > 0 && (
+                  <span className="mr-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{pendingCount}</span>
+                )}
+                {active && <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-sky-500" />}
+              </button>
+            )
+          })}
         </nav>
       </header>
 
@@ -340,17 +336,7 @@ export default function App() {
           <LoadingScreen message="جارٍ تحميل فصولك وطلابك…" />
         ) : (
           <>
-            {/* Weekly summary strip */}
-            {tab !== 'profile' && tab !== 'admin' && (
-              <div className="mb-4 rounded-2xl bg-white dark:bg-slate-900 p-4 ring-1 ring-slate-200 dark:ring-slate-800 flex flex-wrap items-center gap-3 text-sm animate-fade-up">
-                <span className="flex items-center gap-1.5 font-semibold"><Star size={16} className="text-amber-500" /> ملخص الأسبوع: {weekSummary.points} نقطة منحت هذا الأسبوع</span>
-                {weekSummary.star && <span className="text-slate-500">· نجم الأسبوع: <b className="text-slate-800 dark:text-slate-100">{weekSummary.star.name}</b> ({weekSummary.starPoints} نقطة)</span>}
-                {!todayDone && <span className="text-amber-600 dark:text-amber-400">· لم تسجّل حضور اليوم بعد</span>}
-                <span className="mr-auto text-xs text-slate-400">نقاط شهر {month} · تتصفّر أول الشهر القادم وتُحفظ في الأرشيف</span>
-              </div>
-            )}
-
-            {tab === 'students' && <StudentsTab teacher={teacher} classes={classes} students={students} skills={skills} events={events} onReload={() => loadData(teacher)} onEventsChange={setEvents} />}
+            {tab === 'students' && <PointsBoard teacher={teacher} classes={classes} students={students} skills={skills} events={events} onReload={() => loadData(teacher)} onEventsChange={setEvents} />}
             {tab === 'attendance' && <AttendanceTab teacher={teacher} classes={classes} students={students} onReload={() => loadData(teacher)} />}
             {tab === 'leaderboard' && <LeaderboardTab teacher={teacher} students={students} events={events} onReload={() => loadData(teacher)} />}
             {tab === 'report' && <ReportTab teacher={teacher} students={students} events={events} attendance={attendance} sends={sends} onReload={() => loadData(teacher)} />}
@@ -362,10 +348,6 @@ export default function App() {
           </>
         )}
       </main>
-
-      <footer className="pb-8 pt-2 text-center text-xs text-slate-400">
-        Sabeel Class · أكاديمية سبيل · {new Date().getFullYear()} — نقاط شهر {month} · {students.reduce((s, st) => s + monthPoints(st.id, events, month), 0)} نقطة منحت هذا الشهر
-      </footer>
       <Notice />
     </div>
   )

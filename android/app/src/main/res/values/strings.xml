@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sabeel Class</string>
+    <string name="title_activity_main">Sabeel Class</string>
+    <string name="package_name">com.sabeel.sabeelclass</string>
+    <string name="custom_url_scheme">com.sabeel.sabeelclass</string>
+</resources>

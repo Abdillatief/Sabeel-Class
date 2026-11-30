@@ -6,7 +6,7 @@ import { monthKey, monthLabel, normalizePhone, whatsappLink } from '../lib/utils
 import { sfx } from '../lib/sound'
 import { safe } from '../lib/errors'
 import { logReportSend } from '../services/store'
-import { monthPoints } from './StudentsTab'
+import { monthPoints } from '../lib/points'
 
 export function ReportTab({ teacher, students, events, attendance, sends, onReload }: {
   teacher: Teacher

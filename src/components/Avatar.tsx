@@ -1,8 +1,7 @@
-// 9 Disney-style kid characters (boys and girls, including two hijab girls),
-// generated as one 3×3 sheet and cropped into individual portraits.
+// 15 kid portraits in one style: the original 9 plus 6 more characters.
 // The teacher picks one per student (with a random-pick button as well).
 // Legacy monster keys 0–7 map straight onto characters 0–7.
-export const AVATAR_COUNT = 9
+export const AVATAR_COUNT = 15
 
 export function randomAvatar(): number {
   return Math.floor(Math.random() * AVATAR_COUNT)
@@ -32,7 +31,7 @@ export function Avatar({ variant = 0, color, size = 56, className = '' }: { vari
 export function AvatarPicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
     <div>
-      <p className="text-sm font-semibold mb-2">اختار شخصية الطالب</p>
+      <p className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">الشخصية</p>
       <div className="flex flex-wrap gap-2">
         {Array.from({ length: AVATAR_COUNT }).map((_, i) => (
           <button
