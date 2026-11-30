@@ -11,6 +11,8 @@ import { Notice } from './components/Notice'
 import { Onboarding, isOnboarded } from './components/Onboarding'
 import { DownloadTab } from './components/DownloadTab'
 import { isRunningInApp } from './lib/isInApp'
+import { checkForApkUpdate, type ApkUpdate } from './lib/appUpdate'
+import { UpdateBanner } from './components/UpdateBanner'
 import { notifyError, safe } from './lib/errors'
 import { PointsBoard } from './components/PointsBoard'
 import { AttendanceTab } from './components/AttendanceTab'
@@ -68,6 +70,24 @@ export default function App() {
   const justSignedInRef = useRef(false)
   const [loggedOut, setLoggedOut] = useState(false)
   const [tab, setTab] = useState<Tab>('students')
+  const [apkUpdate, setApkUpdate] = useState<ApkUpdate | null>(null)
+
+  // A newer APK on the site: show a notice that takes the teacher straight to
+  // the download. Dismissing it hides the notice for that version only.
+  useEffect(() => {
+    let alive = true
+    const check = async () => {
+      const next = await checkForApkUpdate()
+      if (!alive || !next) return
+      let dismissed = ''
+      try { dismissed = localStorage.getItem('sabeel-apk-dismissed') || '' } catch { /* ignore */ }
+      if (dismissed !== String(next.versionCode)) setApkUpdate(next)
+    }
+    void check()
+    const onVisible = () => { if (document.visibilityState === 'visible') void check() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { alive = false; document.removeEventListener('visibilitychange', onVisible) }
+  }, [])
 
   const [classes, setClasses] = useState<SabeelClass[]>([])
   const [students, setStudents] = useState<Student[]>([])
@@ -326,6 +346,17 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-6xl px-3 sm:px-4 py-4 sm:py-6">
+        {apkUpdate && (
+          <div className="mb-4">
+            <UpdateBanner
+              update={apkUpdate}
+              onDismiss={() => {
+                try { localStorage.setItem('sabeel-apk-dismissed', String(apkUpdate.versionCode)) } catch { /* ignore */ }
+                setApkUpdate(null)
+              }}
+            />
+          </div>
+        )}
         {loadError && !dataLoading && (
           <div className="mb-4 rounded-2xl bg-rose-50 dark:bg-rose-900/20 ring-1 ring-rose-100 dark:ring-rose-900/40 p-4 flex flex-wrap items-center gap-3 animate-fade-up">
             <p className="flex-1 text-sm font-semibold text-rose-600 dark:text-rose-300">تعذّر تحميل بياناتك، تحقق من الاتصال وحاول مرة أخرى.</p>

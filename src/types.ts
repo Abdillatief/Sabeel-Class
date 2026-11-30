@@ -117,4 +117,7 @@ export const AVATAR_COLORS = ['#7cc4e8', '#a5d8a7', '#ffd54f', '#f48fb1', '#b39d
 export const ADMIN_EMAIL = (import.meta.env.VITE_ADMIN_EMAIL as string | undefined)?.trim().toLowerCase() || 'prnccrft@gmail.com'
 
 // Shown on the download page and used as the Android versionName.
-export const APP_VERSION = '1.0.7'
+export const APP_VERSION = '1.0.8'
+// Kept in sync with android/app/build.gradle versionCode. The in-app update
+// check compares it with public/apk-version.json on the live site.
+export const APP_VERSION_CODE = 9
