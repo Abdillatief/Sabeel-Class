@@ -39,6 +39,57 @@ export function friendlyError(e: unknown): string {
   }
 }
 
+/**
+ * The exact reason a Google sign-in failed: one plain Arabic sentence,
+ * plus the raw native/browser error text. The raw text is what tells us
+ * whether the phone rejects the app's signing fingerprint (SHA-1): that
+ * shows up as Android's "ApiException: 10 / DEVELOPER_ERROR" or 12500.
+ */
+export type SignInFailure = { message: string; detail: string }
+
+function errorText(value: unknown, depth = 0): string {
+  if (value == null || depth > 2) return ''
+  if (typeof value === 'string') return value
+  if (typeof value === 'number') return String(value)
+  const o = value as Record<string, unknown>
+  return [o.code, o.errorMessage, o.message, o.error, o.reason]
+    .map((part) => errorText(part, depth + 1))
+    .filter(Boolean)
+    .join(' · ')
+}
+
+export function signInFailure(e: unknown): SignInFailure {
+  // A failed native attempt keeps BOTH sheets' real errors on the error.
+  const nested = e as { classicError?: unknown; cmError?: unknown } | null
+  const native = [nested?.classicError, nested?.cmError]
+    .map((v) => errorText(v))
+    .filter(Boolean)
+    .join(' | ')
+  const text = [native, errorText(e)].filter(Boolean).join(' | ')
+  const lower = text.toLowerCase()
+  // Enough to identify the cause, short enough to read on a phone.
+  const detail = text.replace(/\s+/g, ' ').slice(0, 240)
+
+  if (/12501|cancel|canceled|cancelled/.test(lower)) {
+    return { message: 'أُلغيت عملية تسجيل الدخول قبل إكمالها، جرّب مرة أخرى.', detail }
+  }
+  if (/developer_error|api exception: 10\b|\b10: |\b12500\b|\b12502\b|sha-?1|audience mismatch|oauth2/.test(lower)) {
+    return {
+      message:
+        'جوجل رفض هذا الإصدار من التطبيق: بصمة توقيع التطبيق (SHA-1) غير مسجّلة في إعدادات Firebase لمشروع التطبيق. أرسل رمز الخطأ الظاهر أدناه إلى الإدارة لتسجيل البصمة.',
+      detail,
+    }
+  }
+  if (/api key not valid|api-key-not-valid|api_key_invalid|invalid api key/.test(lower)) {
+    return { message: 'مفتاح Firebase غير صالح في هذا الإصدار، ثبّت أحدث نسخة من التطبيق.', detail }
+  }
+  if (/network|offline|timeout|timed out|unavailable|failed to connect/.test(lower)) {
+    return { message: 'تعذّر الوصول إلى جوجل، تحقّق من اتصال الإنترنت ثم حاول مرة أخرى.', detail }
+  }
+  // Firebase's web errors already have their own friendly wording.
+  return { message: friendlyError(e), detail }
+}
+
 /** Show a friendly toast for a failure. Never shows raw error text. */
 export function notifyError(e: unknown) {
   const message = typeof e === 'string' ? e : friendlyError(e)

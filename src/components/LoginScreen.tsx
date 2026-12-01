@@ -8,7 +8,7 @@ import { auth, db, googleProvider, isFirebaseConfigured } from '../firebase'
 import { ADMIN_EMAIL, APP_VERSION, type Teacher } from '../types'
 import { Logo } from './Logo'
 import { sfx } from '../lib/sound'
-import { friendlyError } from '../lib/errors'
+import { signInFailure } from '../lib/errors'
 import { isRunningInApp } from '../lib/isInApp'
 
 // Google sign-in, the same verified account on every platform.
@@ -81,16 +81,21 @@ async function signInWithGoogle(auth: Auth, onStage: (stage: string) => void): P
 // Nothing else — no instructions, no lists.
 export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teacher: Teacher) => void; onShowDownload?: () => void }) {
   const [error, setError] = useState('')
+  // The raw code behind the failure, shown so a phone failure can be
+  // reported exactly (SHA-1 rejection looks different from no internet).
+  const [errorDetail, setErrorDetail] = useState('')
   const [busy, setBusy] = useState(false)
   const [stage, setStage] = useState('جارٍ تسجيل الدخول…')
 
   async function handleGoogle() {
     if (!auth || !db) {
       setError('التطبيق قيد التجهيز حالياً، حاول لاحقاً.')
+      setErrorDetail('')
       return
     }
     setBusy(true)
     setError('')
+    setErrorDetail('')
     setStage('جارٍ تسجيل الدخول…')
     let lastStage = 'جارٍ تسجيل الدخول…'
     const onStage = (s: string) => { lastStage = s; setStage(s) }
@@ -124,7 +129,9 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
       onSignedIn(teacher)
     } catch (e) {
       console.error(e)
-      setError(friendlyError(e))
+      const failure = signInFailure(e)
+      setError(failure.message)
+      setErrorDetail(failure.detail)
       sfx.error()
     } finally {
       setBusy(false)
@@ -150,6 +157,14 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
               <AlertCircle size={17} className="mt-0.5 shrink-0" />
               <span>{error}</span>
             </p>
+            {errorDetail && (
+              <p
+                dir="ltr"
+                className="mt-2 text-[11px] leading-5 text-rose-500/80 dark:text-rose-300/80 font-mono text-left break-words select-all"
+              >
+                {errorDetail}
+              </p>
+            )}
           </div>
         )}
 
