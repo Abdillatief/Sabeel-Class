@@ -54,6 +54,9 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<Toast | null>(null)
   const [burst, setBurst] = useState<{ key: number; points: number; skill: string; fx: FxId } | null>(null)
+  const [reaction, setReaction] = useState<Record<string, { key: number; up: boolean }>>({})
+  const knownEvents = useRef<Set<string> | null>(null)
+  const reactionTimer = useRef<number | null>(null)
   const [busy, setBusy] = useState(false)
   const cancelled = useRef<Set<string>>(new Set())
 
@@ -76,8 +79,40 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
     return () => window.clearTimeout(timer)
   }, [burst])
 
+  // A student who just earned points cheers, one who lost points sulks. The
+  // event list drives it, so it also reacts to awards made from the student
+  // dialog and to points arriving from another device. History is ignored: an
+  // event only counts when it was written moments ago.
+  useEffect(() => {
+    if (!knownEvents.current) {
+      knownEvents.current = new Set(events.map((e) => e.id))
+      return
+    }
+    const known = knownEvents.current
+    const fresh: Record<string, { key: number; up: boolean }> = {}
+    for (const e of events) {
+      if (known.has(e.id)) continue
+      known.add(e.id)
+      if (Date.now() - e.createdAt > 20000) continue
+      const current = fresh[e.studentId]
+      if (!current || e.createdAt >= current.key) fresh[e.studentId] = { key: e.createdAt, up: e.points > 0 }
+    }
+    if (Object.keys(fresh).length === 0) return
+    setReaction((prev) => ({ ...prev, ...fresh }))
+    if (reactionTimer.current) window.clearTimeout(reactionTimer.current)
+    reactionTimer.current = window.setTimeout(() => {
+      setReaction((prev) => {
+        const next = { ...prev }
+        for (const id of Object.keys(fresh)) delete next[id]
+        return next
+      })
+      reactionTimer.current = null
+    }, 2400)
+  }, [events])
+
   useEffect(() => () => {
     if (classesTimer.current) window.clearTimeout(classesTimer.current)
+    if (reactionTimer.current) window.clearTimeout(reactionTimer.current)
   }, [])
 
   // The drawer stays mounted for the length of its slide-out, then unmounts.
@@ -467,6 +502,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
           {classStudents.map(({ student: s, pts }, i) => {
             const picked = selected.has(s.id)
             const scene = avatarScene(s.avatar)
+            const react = reaction[s.id]
             return (
               <button
                 key={s.id}
@@ -502,15 +538,29 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                 {/* The student stands on the board, feet on the floor. */}
                 <span className="pointer-events-none absolute inset-x-0 bottom-[36px] flex justify-center">
                   <span className="animate-stand block" style={{ animationDelay: `${(i % 5) * 380}ms` }}>
-                    <img
-                      src={avatarFigure(s.avatar)}
-                      alt=""
-                      loading="lazy"
-                      className="w-auto drop-shadow-[0_8px_7px_rgba(15,23,42,0.15)]"
-                      style={{ height: Math.round(prefs.avatarSize * 2.5) }}
-                    />
+                    <span
+                      key={react?.key ?? 'calm'}
+                      className={`block ${react ? (react.up ? 'animate-cheer' : 'animate-sulk') : ''}`}
+                    >
+                      <img
+                        src={avatarFigure(s.avatar)}
+                        alt=""
+                        loading="lazy"
+                        className="w-auto drop-shadow-[0_8px_7px_rgba(15,23,42,0.15)]"
+                        style={{ height: Math.round(prefs.avatarSize * 2.5) }}
+                      />
+                    </span>
                   </span>
                 </span>
+                {react && (
+                  <span
+                    key={`emote-${react.key}`}
+                    aria-hidden
+                    className={`pointer-events-none absolute left-1/2 top-8 z-10 ml-5 text-base ${react.up ? 'animate-emote-up' : 'animate-emote-down'}`}
+                  >
+                    {react.up ? '✨' : '💧'}
+                  </span>
+                )}
                 <span
                   aria-hidden
                   className="pointer-events-none absolute bottom-[36px] left-1/2 h-2.5 w-16 -translate-x-1/2 rounded-full bg-slate-900/20 blur-[2px]"

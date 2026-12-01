@@ -105,6 +105,24 @@ def cut(path, out_path):
 
     figure = image.convert("RGBA")
     figure.putalpha(alpha)
+    # Spill suppression on the rim only: the green wall bounces onto the edge
+    # of a cut-out, and that green cast is what makes it look pasted. Interior
+    # pixels are never touched, so green clothing keeps its colour.
+    pixels = figure.load()
+    alpha_px = alpha.load()
+    for y in range(h):
+        for x in range(w):
+            if not alpha_px[x, y]:
+                continue
+            if (
+                (x > 0 and not alpha_px[x - 1, y])
+                or (x < w - 1 and not alpha_px[x + 1, y])
+                or (y > 0 and not alpha_px[x, y - 1])
+                or (y < h - 1 and not alpha_px[x, y + 1])
+            ):
+                r, g, b, a = pixels[x, y]
+                if g > r or g > b:
+                    pixels[x, y] = (r, (r + b) // 2, b, a)
     box = figure.getbbox()
     if box:
         figure = figure.crop(box)
@@ -113,6 +131,24 @@ def cut(path, out_path):
     figure.save(out_path, "WEBP", quality=84, method=6)
     kept = sum(1 for a in figure.getchannel("A").getdata() if a > 24) / (figure.width * figure.height)
     return kept, figure, bg_rgb
+
+
+# The picker and the header still want a round head-and-shoulders picture for
+# each character, so the top of every figure becomes one when it is missing.
+PORTRAIT_BG = (233, 239, 247)
+
+
+def write_portrait(figure, out_path, size=256):
+    crop_h = max(1, round(figure.height * 0.46))
+    crop_w = min(figure.width, round(crop_h * 0.92))
+    left = (figure.width - crop_w) // 2
+    head = figure.crop((left, 0, left + crop_w, crop_h))
+    canvas = Image.new("RGB", (size, size), PORTRAIT_BG)
+    head = head.resize((size, round(head.height * size / head.width)), Image.LANCZOS)
+    if head.height > size:
+        head = head.crop((0, 0, size, size))
+    canvas.paste(head, (0, 0), head)
+    canvas.save(out_path, "JPEG", quality=90)
 
 
 def contact_sheet(images):
@@ -130,12 +166,14 @@ def contact_sheet(images):
 
 def main():
     images = []
-    for n in range(1, 16):
+    for n in range(1, 40):
         src = os.path.join(SRC_DIR, f"avatar-{n}.jpg")
         if not os.path.exists(src):
-            print(f"missing {src}")
             continue
         kept, figure, bg = cut(src, os.path.join(DIR, f"avatar-{n}.webp"))
+        portrait = os.path.join("public", "avatars", f"avatar-{n}.jpg")
+        if not os.path.exists(portrait):
+            write_portrait(figure, portrait)
         images.append(figure)
         print(f"avatar-{n}.webp  {figure.width}x{figure.height}  figure={kept:.0%}  bg=rgb{bg}")
     if images:

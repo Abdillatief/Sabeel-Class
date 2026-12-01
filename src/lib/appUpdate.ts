@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { APP_VERSION_CODE } from '../types'
 import { isRunningInApp } from './isInApp'
 
@@ -14,7 +15,19 @@ export type ApkUpdate = {
 // "newer APK available" answer comes from. The native shell runs from the
 // bundled assets, so it has to ask the live site; the browser copy can use
 // its own origin.
+// Only the Android app shells out to an APK, so only it has an update to
+// offer: in a browser the same files are already the newest thing the site
+// serves, and the notice there was a false alarm.
+function isAndroidApp(): boolean {
+  try {
+    return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'
+  } catch {
+    return false
+  }
+}
+
 export async function checkForApkUpdate(): Promise<ApkUpdate | null> {
+  if (!isAndroidApp()) return null
   const base = isRunningInApp() ? SITE : ''
   try {
     const res = await fetch(`${base}/apk-version.json?t=${Date.now()}`, { cache: 'no-store' })

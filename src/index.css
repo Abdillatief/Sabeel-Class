@@ -193,6 +193,38 @@ button:active { transform: scale(0.985); }
 }
 .animate-stand { animation: stand-bob 3.6s ease-in-out infinite; transform-origin: bottom center; }
 
+/* Points earned: the student hops. Points lost: a small slump. */
+@keyframes student-cheer {
+  0% { transform: translateY(0) scale(1, 1); }
+  20% { transform: translateY(-16%) scale(1.05, 0.95); }
+  42% { transform: translateY(0) scale(0.97, 1.04); }
+  62% { transform: translateY(-9%) scale(1.02, 0.99); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+.animate-cheer { animation: student-cheer 0.72s cubic-bezier(0.34, 1.4, 0.5, 1) both; transform-origin: bottom center; }
+
+@keyframes student-sulk {
+  0% { transform: rotate(0deg) translateY(0) scaleY(1); filter: saturate(1) brightness(1); }
+  35% { transform: rotate(-4deg) translateY(7%) scaleY(0.96); filter: saturate(0.5) brightness(0.93); }
+  100% { transform: rotate(-2.5deg) translateY(4%) scaleY(0.975); filter: saturate(0.62) brightness(0.95); }
+}
+.animate-sulk { animation: student-sulk 0.9s ease-out both; transform-origin: bottom center; }
+
+/* A sparkle floats up with the cheer; a drop falls with the slump. */
+@keyframes emote-up {
+  0% { opacity: 0; transform: translateY(8px) scale(0.7); }
+  25% { opacity: 1; transform: translateY(-4px) scale(1.15); }
+  100% { opacity: 0; transform: translateY(-26px) scale(1); }
+}
+.animate-emote-up { animation: emote-up 1.8s ease-out both; }
+
+@keyframes emote-down {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.75); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(14px) scale(0.95); }
+}
+.animate-emote-down { animation: emote-down 1.9s ease-out both; }
+
 /* Skill drawings: paper and ink follow the theme, accents stay put. */
 .skill-art { --art-ink: #475569; --art-paper: #ffffff; }
 .dark .skill-art { --art-ink: #cbd5e1; --art-paper: #101f31; }
