@@ -173,7 +173,11 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
           disabled={busy || !isFirebaseConfigured}
           className="mt-8 w-full rounded-2xl bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-bold py-3.5 px-4 transition-all duration-200 active:scale-[0.98] shadow-lg shadow-sky-500/25 hover:shadow-xl hover:shadow-sky-500/25 flex items-center justify-center gap-3"
         >
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white text-sky-600 font-bold text-sm">G</span>
+          {busy ? (
+            <span aria-hidden className="h-5 w-5 animate-spin rounded-full border-2 border-white/35 border-t-white" />
+          ) : (
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white text-sky-600 font-bold text-sm">G</span>
+          )}
           {busy ? stage : 'المتابعة بحساب جوجل'}
         </button>
 

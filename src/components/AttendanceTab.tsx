@@ -80,9 +80,9 @@ export function AttendanceTab({ teacher, classes, students, onReload }: { teache
               <Avatar variant={s.avatar} color={s.avatarColor} size={44} />
               <span className="flex-1 font-semibold text-sm">{s.name}</span>
               <div className="flex gap-1.5">
-                <button onClick={() => mark(s.id, 'present')} className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ${m === 'present' ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}><Check size={14} /> حاضر</button>
-                <button onClick={() => mark(s.id, 'late')} className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ${m === 'late' ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}><Clock size={14} /> متأخر</button>
-                <button onClick={() => mark(s.id, 'absent')} className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ${m === 'absent' ? 'bg-red-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}><X size={14} /> غائب</button>
+                <button onClick={() => mark(s.id, 'present')} className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition-colors duration-150 ${m === 'present' ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}><Check size={14} /> حاضر</button>
+                <button onClick={() => mark(s.id, 'late')} className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition-colors duration-150 ${m === 'late' ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}><Clock size={14} /> متأخر</button>
+                <button onClick={() => mark(s.id, 'absent')} className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition-colors duration-150 ${m === 'absent' ? 'bg-red-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}><X size={14} /> غائب</button>
               </div>
             </div>
           )

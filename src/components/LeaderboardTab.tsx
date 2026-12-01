@@ -79,7 +79,10 @@ export function LeaderboardTab({ teacher, students, events, onReload }: { teache
                 ) : (
                   <p className="text-xs text-slate-400">—</p>
                 )}
-                <div className={`mt-2 w-full ${h} rounded-t-2xl flex flex-col items-center justify-start pt-2 ${place === 1 ? 'bg-amber-400/80 text-white' : 'bg-sky-100 dark:bg-sky-900/40 text-slate-600 dark:text-slate-300'}`}>
+                <div
+                  style={{ animationDelay: `${(3 - place) * 70}ms` }}
+                  className={`animate-podium mt-2 w-full ${h} rounded-t-2xl flex flex-col items-center justify-start pt-2 ${place === 1 ? 'bg-amber-400/80 text-white' : 'bg-sky-100 dark:bg-sky-900/40 text-slate-600 dark:text-slate-300'}`}
+                >
                   {icon}
                   <span className="font-bold text-lg">{place}</span>
                 </div>

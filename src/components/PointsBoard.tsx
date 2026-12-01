@@ -351,7 +351,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
             {menuOpen && (
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setMenuOpen(false)} />
-                <div className="absolute left-0 top-full z-40 mt-1.5 w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                <div className="animate-menu-in absolute left-0 top-full z-40 mt-1.5 w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
                   {[
                     { label: 'إضافة طالب', icon: UserPlus, run: () => setAddOpen(true) },
                     { label: 'استيراد', icon: Upload, run: () => setImportOpen(true) },
@@ -436,7 +436,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
           {!search && (
             <button
               onClick={() => { setTarget({ kind: 'class' }); sfx.tap() }}
-              className="relative min-h-[112px] rounded-xl bg-slate-900 p-3 text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-md dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+              className="animate-enter relative min-h-[112px] rounded-xl bg-slate-900 p-3 text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-md dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
             >
               {bubbleOn && (
                 <span key={classPts} className="animate-pop absolute left-2 top-2 rounded-md bg-white/15 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums dark:bg-slate-900/10">
@@ -451,13 +451,15 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
             </button>
           )}
 
-          {classStudents.map(({ student: s, pts }) => {
+          {classStudents.map(({ student: s, pts }, i) => {
             const picked = selected.has(s.id)
             return (
               <button
                 key={s.id}
+                // Cards arrive one after another when the class changes.
+                style={{ animationDelay: `${Math.min(i, 12) * 18}ms` }}
                 onClick={() => { if (selectMode) toggleSelect(s.id); else { setTarget({ kind: 'student', student: s }); sfx.tap() } }}
-                className={`group relative min-h-[112px] rounded-xl border bg-white p-3 pt-5 text-center transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900 ${
+                className={`group animate-enter relative min-h-[112px] rounded-xl border bg-white p-3 pt-5 text-center transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900 ${
                   picked
                     ? 'border-sky-500'
                     : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-600'

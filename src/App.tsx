@@ -285,14 +285,14 @@ export default function App() {
                 onClick={() => { setShowDownload(true); sfx.tap() }}
                 aria-label="تحميل التطبيق"
                 title="تحميل التطبيق"
-                className="p-2 rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-2 rounded-full text-slate-500 transition duration-150 hover:bg-slate-100 active:scale-90 dark:hover:bg-slate-800"
               >
                 <Download size={18} />
               </button>
             )}
             <button
               onClick={() => { const m = !muted; setMuted(m); setMutedState(m); if (!m) sfx.tap() }}
-              className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+              className="p-2 rounded-full text-slate-500 transition duration-150 hover:bg-slate-100 active:scale-90 dark:hover:bg-slate-800"
               aria-label={muted ? 'تشغيل الصوت' : 'كتم الصوت'}
               title={muted ? 'تشغيل الصوت' : 'كتم الصوت'}
             >
@@ -300,7 +300,7 @@ export default function App() {
             </button>
             <button
               onClick={() => { toggle(); sfx.tap() }}
-              className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+              className="p-2 rounded-full text-slate-500 transition duration-150 hover:bg-slate-100 active:scale-90 dark:hover:bg-slate-800"
               aria-label="تبديل الوضع الداكن والفاتح"
               title="دارك / لايت مود"
             >
@@ -308,7 +308,7 @@ export default function App() {
             </button>
             <button
               onClick={handleLogout}
-              className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 flex items-center gap-1 text-xs font-semibold"
+              className="flex items-center gap-1 rounded-full p-2 text-xs font-semibold text-slate-500 transition duration-150 hover:bg-slate-100 active:scale-90 dark:hover:bg-slate-800"
               aria-label="تسجيل الخروج من حساب المعلم"
               title="تسجيل الخروج"
             >
@@ -338,7 +338,7 @@ export default function App() {
                 {t.id === 'admin' && pendingCount > 0 && (
                   <span className="mr-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{pendingCount}</span>
                 )}
-                {active && <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-sky-500" />}
+                {active && <span className="animate-nav-underline absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-sky-500" />}
               </button>
             )
           })}
@@ -366,7 +366,8 @@ export default function App() {
         {dataLoading ? (
           <LoadingScreen message="جارٍ تحميل فصولك وطلابك…" />
         ) : (
-          <>
+          // Keyed by tab: each section eases in when the teacher switches.
+          <div key={tab} className="animate-rise">
             {tab === 'students' && <PointsBoard teacher={teacher} classes={classes} students={students} skills={skills} events={events} onReload={() => loadData(teacher)} onEventsChange={setEvents} />}
             {tab === 'attendance' && <AttendanceTab teacher={teacher} classes={classes} students={students} onReload={() => loadData(teacher)} />}
             {tab === 'leaderboard' && <LeaderboardTab teacher={teacher} students={students} events={events} onReload={() => loadData(teacher)} />}
@@ -376,7 +377,7 @@ export default function App() {
             {tab === 'admin' && teacher.role === 'admin' && (
               <AdminTab teacherId={teacher.uid} teachers={allTeachers} onReload={async () => { setAllTeachers(await listTeachers()) }} archiveData={{ students, events }} />
             )}
-          </>
+          </div>
         )}
       </main>
       <Notice />
