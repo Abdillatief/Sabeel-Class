@@ -4,7 +4,7 @@ import {
   Search, Settings2, Trash2, Undo2, Upload, UserPlus, Users, X,
 } from 'lucide-react'
 import { AVATAR_COLORS, type PointEvent, type SabeelClass, type Skill, type Student, type Teacher } from '../types'
-import { Avatar, AvatarPicker, avatarScene, randomAvatar } from './Avatar'
+import { AvatarPicker, avatarFigure, avatarScene, randomAvatar } from './Avatar'
 import { StudentDialog, type AwardInput } from './StudentDialog'
 import { ClassArt } from './SkillArt'
 import { DisplaySettings } from './DisplaySettings'
@@ -437,7 +437,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
           {!search && (
             <button
               onClick={() => { setTarget({ kind: 'class' }); sfx.tap() }}
-              className="animate-enter relative flex min-h-[148px] flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-b from-sky-400 via-sky-500 to-indigo-600 p-2 text-center text-white shadow-md transition-all duration-150 hover:-translate-y-1 hover:shadow-lg"
+              className="animate-enter relative flex min-h-[196px] flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-b from-sky-400 via-sky-500 to-indigo-600 p-2 text-center text-white shadow-md transition-all duration-150 hover:-translate-y-1 hover:shadow-lg"
             >
               {/* A soft light from the corner so the class tile reads as one drawn scene. */}
               <span
@@ -453,8 +453,8 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                 aria-hidden
                 className="pointer-events-none absolute bottom-[36px] left-1/2 h-2.5 w-20 -translate-x-1/2 rounded-full bg-indigo-900/25 blur-[2px]"
               />
-              <span className="animate-stand relative mx-auto block">
-                <ClassArt size={prefs.avatarSize + 26} />
+              <span className="animate-stand relative mx-auto block pb-1">
+                <ClassArt size={Math.round(prefs.avatarSize * 1.75)} />
               </span>
               <span className="relative z-10 mx-auto max-w-full truncate rounded-lg bg-white/20 px-2 py-1 text-[11px] font-bold backdrop-blur-sm">
                 الصف بأكمله · {allClassStudents.length} طالب
@@ -475,7 +475,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                   backgroundImage: `radial-gradient(circle at 30% 4%, rgba(255,255,255,0.85), transparent 58%), linear-gradient(180deg, ${scene} 0%, ${scene} 64%, rgba(15,23,42,0.14) 100%)`,
                 }}
                 onClick={() => { if (selectMode) toggleSelect(s.id); else { setTarget({ kind: 'student', student: s }); sfx.tap() } }}
-                className={`group animate-enter relative flex min-h-[148px] flex-col justify-end overflow-hidden rounded-2xl p-2 pb-1.5 text-center shadow-sm transition-all duration-150 hover:-translate-y-1 hover:shadow-lg ${
+                className={`group animate-enter relative flex min-h-[196px] flex-col justify-end overflow-hidden rounded-2xl p-2 pb-1 text-center shadow-sm transition-all duration-150 hover:-translate-y-1 hover:shadow-lg ${
                   picked ? 'ring-2 ring-sky-500' : 'ring-1 ring-black/5 dark:ring-white/10'
                 }`}
               >
@@ -497,10 +497,16 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                     <Check size={12} />
                   </span>
                 )}
-                {/* The student stands on the board: the portrait fades into its own scene. */}
-                <span className="pointer-events-none absolute inset-x-0 bottom-11 flex justify-center">
-                  <span className="animate-stand block transition-transform duration-150 group-hover:-translate-y-0.5" style={{ animationDelay: `${(i % 5) * 380}ms` }}>
-                    <Avatar variant={s.avatar} size={prefs.avatarSize + 26} className="avatar-figure" />
+                {/* The student stands on the board, feet on the floor. */}
+                <span className="pointer-events-none absolute inset-x-0 bottom-[36px] flex justify-center">
+                  <span className="animate-stand block" style={{ animationDelay: `${(i % 5) * 380}ms` }}>
+                    <img
+                      src={avatarFigure(s.avatar)}
+                      alt=""
+                      loading="lazy"
+                      className="w-auto drop-shadow-[0_8px_7px_rgba(15,23,42,0.15)]"
+                      style={{ height: Math.round(prefs.avatarSize * 2.5) }}
+                    />
                   </span>
                 </span>
                 <span

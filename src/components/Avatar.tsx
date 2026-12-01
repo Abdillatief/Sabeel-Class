@@ -20,6 +20,11 @@ export function avatarScene(variant: number): string {
   return SCENES[normalizeAvatar(variant) % SCENES.length]
 }
 
+/** The same child drawn full-body, transparent, standing (for the board). */
+export function avatarFigure(variant: number): string {
+  return `/avatars/full/avatar-${normalizeAvatar(variant) + 1}.webp`
+}
+
 export function normalizeAvatar(v: number): number {
   const n = Number.isFinite(v) ? Math.floor(v) : 0
   return ((n % AVATAR_COUNT) + AVATAR_COUNT) % AVATAR_COUNT
