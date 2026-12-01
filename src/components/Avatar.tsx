@@ -7,6 +7,19 @@ export function randomAvatar(): number {
   return Math.floor(Math.random() * AVATAR_COUNT)
 }
 
+// The pastel wall each portrait was drawn on. The board paints the student's
+// scene with the same colour, so the photo melts into the card instead of
+// sitting in a visible frame.
+const SCENES = [
+  '#d0e0e8', '#f8e8a8', '#e0d0e8', '#f8c8d0', '#d8e8c0',
+  '#c0d8a8', '#f8d8c0', '#b0d8d0', '#f8b8b0', '#c8e0d8',
+  '#f0e8c8', '#b8d8e8', '#c8c0d8', '#f0d0b8', '#f0c8c8',
+]
+
+export function avatarScene(variant: number): string {
+  return SCENES[normalizeAvatar(variant) % SCENES.length]
+}
+
 export function normalizeAvatar(v: number): number {
   const n = Number.isFinite(v) ? Math.floor(v) : 0
   return ((n % AVATAR_COUNT) + AVATAR_COUNT) % AVATAR_COUNT

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Check, Gift, Undo2, UserRound, X } from 'lucide-react'
 import { AVATAR_COLORS, type PointEvent, type Skill, type Student, type Teacher } from '../types'
 import { Avatar, AvatarPicker } from './Avatar'
-import { skillStyle } from '../lib/skillStyles'
+import { SkillArt } from './SkillArt'
 import { monthPoints, signedPoints, sumPoints, totalPoints } from '../lib/points'
 import { monthKey } from '../lib/utils'
 import { sfx } from '../lib/sound'
@@ -148,8 +148,7 @@ export function StudentDialog({ teacher, classStudents, target, skills, events, 
                 </p>
               ) : (
                 <div className="grid grid-cols-4 gap-x-1 gap-y-3 sm:grid-cols-5">
-                  {visibleSkills.map((sk, i) => {
-                    const Icon = skillStyle(sk.name, i).icon
+                  {visibleSkills.map((sk) => {
                     const done = justAwarded === sk.id
                     const positive = sk.points > 0
                     return (
@@ -167,7 +166,7 @@ export function StudentDialog({ teacher, classStudents, target, skills, events, 
                                 : 'border-slate-200 group-hover:-translate-y-0.5 group-hover:border-rose-300 group-hover:shadow-md dark:border-slate-700 dark:group-hover:border-rose-800'
                           }`}
                         >
-                          <Icon size={22} className={positive ? 'text-slate-500 group-hover:text-emerald-600 dark:text-slate-400 dark:group-hover:text-emerald-400' : 'text-slate-500 group-hover:text-rose-500 dark:text-slate-400'} />
+                          <SkillArt name={sk.name} points={sk.points} size={40} />
                           <span className={`absolute -bottom-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white shadow-sm ${positive ? 'bg-emerald-500' : 'bg-rose-500'}`}>
                             {signedPoints(sk.points)}
                           </span>

@@ -4,8 +4,9 @@ import {
   Search, Settings2, Trash2, Undo2, Upload, UserPlus, Users, X,
 } from 'lucide-react'
 import { AVATAR_COLORS, type PointEvent, type SabeelClass, type Skill, type Student, type Teacher } from '../types'
-import { Avatar, AvatarPicker, randomAvatar } from './Avatar'
+import { Avatar, AvatarPicker, avatarScene, randomAvatar } from './Avatar'
 import { StudentDialog, type AwardInput } from './StudentDialog'
+import { ClassArt } from './SkillArt'
 import { DisplaySettings } from './DisplaySettings'
 import { monthPoints, totalPoints } from '../lib/points'
 import { FX, fxForSkill, type FxId } from '../lib/skillFx'
@@ -436,33 +437,46 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
           {!search && (
             <button
               onClick={() => { setTarget({ kind: 'class' }); sfx.tap() }}
-              className="animate-enter relative min-h-[112px] rounded-xl bg-slate-900 p-3 text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-md dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+              className="animate-enter relative flex min-h-[148px] flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-b from-sky-400 via-sky-500 to-indigo-600 p-2 text-center text-white shadow-md transition-all duration-150 hover:-translate-y-1 hover:shadow-lg"
             >
+              {/* A soft light from the corner so the class tile reads as one drawn scene. */}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_28%_6%,rgba(255,255,255,0.5),transparent_56%)]"
+              />
               {bubbleOn && (
-                <span key={classPts} className="animate-pop absolute left-2 top-2 rounded-md bg-white/15 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums dark:bg-slate-900/10">
+                <span key={classPts} className="animate-pop absolute left-2 top-2 rounded-md bg-white/25 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums backdrop-blur-sm">
                   {classPts}
                 </span>
               )}
-              <span className="mx-auto mt-1.5 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 dark:bg-slate-900/10">
-                <Users size={19} />
+              <span
+                aria-hidden
+                className="pointer-events-none absolute bottom-[36px] left-1/2 h-2.5 w-20 -translate-x-1/2 rounded-full bg-indigo-900/25 blur-[2px]"
+              />
+              <span className="animate-stand relative mx-auto block">
+                <ClassArt size={prefs.avatarSize + 26} />
               </span>
-              <p className="mt-2 text-xs font-semibold">الصف بأكمله</p>
-              <p className="text-[11px] text-white/50 dark:text-slate-600">{allClassStudents.length} طالب</p>
+              <span className="relative z-10 mx-auto max-w-full truncate rounded-lg bg-white/20 px-2 py-1 text-[11px] font-bold backdrop-blur-sm">
+                الصف بأكمله · {allClassStudents.length} طالب
+              </span>
             </button>
           )}
 
           {classStudents.map(({ student: s, pts }, i) => {
             const picked = selected.has(s.id)
+            const scene = avatarScene(s.avatar)
             return (
               <button
                 key={s.id}
                 // Cards arrive one after another when the class changes.
-                style={{ animationDelay: `${Math.min(i, 12) * 18}ms` }}
+                style={{
+                  animationDelay: `${Math.min(i, 12) * 18}ms`,
+                  backgroundColor: scene,
+                  backgroundImage: `radial-gradient(circle at 30% 4%, rgba(255,255,255,0.85), transparent 58%), linear-gradient(180deg, ${scene} 0%, ${scene} 64%, rgba(15,23,42,0.14) 100%)`,
+                }}
                 onClick={() => { if (selectMode) toggleSelect(s.id); else { setTarget({ kind: 'student', student: s }); sfx.tap() } }}
-                className={`group animate-enter relative min-h-[112px] rounded-xl border bg-white p-3 pt-5 text-center transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900 ${
-                  picked
-                    ? 'border-sky-500'
-                    : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-600'
+                className={`group animate-enter relative flex min-h-[148px] flex-col justify-end overflow-hidden rounded-2xl p-2 pb-1.5 text-center shadow-sm transition-all duration-150 hover:-translate-y-1 hover:shadow-lg ${
+                  picked ? 'ring-2 ring-sky-500' : 'ring-1 ring-black/5 dark:ring-white/10'
                 }`}
               >
                 {bubbleOn && (
@@ -483,10 +497,19 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                     <Check size={12} />
                   </span>
                 )}
-                <span className="flex justify-center transition-transform duration-150 group-hover:scale-105">
-                  <Avatar variant={s.avatar} color={s.avatarColor} size={prefs.avatarSize + 2} />
+                {/* The student stands on the board: the portrait fades into its own scene. */}
+                <span className="pointer-events-none absolute inset-x-0 bottom-11 flex justify-center">
+                  <span className="animate-stand block transition-transform duration-150 group-hover:-translate-y-0.5" style={{ animationDelay: `${(i % 5) * 380}ms` }}>
+                    <Avatar variant={s.avatar} size={prefs.avatarSize + 26} className="avatar-figure" />
+                  </span>
                 </span>
-                <p className="mt-2 truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{s.name}</p>
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute bottom-[36px] left-1/2 h-2.5 w-16 -translate-x-1/2 rounded-full bg-slate-900/20 blur-[2px]"
+                />
+                <span className="relative z-10 mx-auto max-w-full truncate rounded-lg bg-white/75 px-2 py-1 text-[11px] font-bold text-slate-800 backdrop-blur-sm">
+                  {s.name}
+                </span>
               </button>
             )
           })}

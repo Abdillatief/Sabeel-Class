@@ -331,8 +331,14 @@ export default function App() {
             return (
               <button
                 key={t.id}
-                onClick={() => { setTab(t.id); sfx.tap() }}
-                className={`relative shrink-0 whitespace-nowrap px-3 py-2.5 text-[13px] font-bold transition ${active ? 'text-sky-600 dark:text-sky-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                onClick={(e) => {
+                  // Bring the tapped tab fully into view: on a phone the last
+                  // tabs sit past the edge of the scrollable row.
+                  e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+                  setTab(t.id)
+                  sfx.tap()
+                }}
+                className={`relative shrink-0 whitespace-nowrap px-2 py-2.5 text-[12px] font-bold transition sm:px-3 sm:text-[13px] ${active ? 'text-sky-600 dark:text-sky-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
               >
                 {t.label}
                 {t.id === 'admin' && pendingCount > 0 && (

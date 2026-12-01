@@ -49,7 +49,7 @@ export function LeaderboardTab({ teacher, students, events, onReload }: { teache
         <button
           disabled={archiving}
           onClick={async () => { setArchiving(true); await archiveFinishedMonths(teacher.uid, students, events); setArchives(await listArchives(teacher.uid)); onReload(); setArchiving(false) }}
-          className="text-xs text-sky-600 underline"
+          className="w-full text-xs text-sky-600 underline underline-offset-2 sm:w-auto"
         >
           {archiving ? 'جارٍ الأرشفة…' : 'أرشفة الشهور المنتهية الآن'}
         </button>
