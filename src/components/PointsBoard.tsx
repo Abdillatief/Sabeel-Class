@@ -168,7 +168,9 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
         : `${targets[0].name} و${targets.length - 1} آخرين`
     setToast({ key: now, label: skillName, names, points, ids: temps.map((t) => t.id) })
     const fx = fxForSkill(skillName, points)
-    sfx.skill(fx.id)
+    // A prize for points given; a deduction keeps its own low cue.
+    if (points > 0) sfx.skill()
+    else sfx.deduct()
     // Every skill plays its own effect; only positive points throw paper bits.
     setBurst({ key: now, points, skill: skillName, fx: fx.id })
 

@@ -1,6 +1,5 @@
 // Sound effects synthesised with the Web Audio API — no audio files needed.
 // Every call is guarded so an audio failure can never break an interaction.
-import type { FxId } from './skillFx'
 
 let ctx: AudioContext | null = null
 let muted = false
@@ -23,12 +22,6 @@ export function setMuted(value: boolean) {
   }
 }
 
-// A short low impact that opens every skill cue, so the effect has weight.
-function impact() {
-  glide(120, 45, 0, 0.28, 'sine', 0.09)
-  noise(0, 0.12, { type: 'lowpass', freq: 400, volume: 0.05 })
-}
-
 export function unlockAudio() {
   try {
     if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
@@ -38,7 +31,59 @@ export function unlockAudio() {
   }
 }
 
-function glide(from: number, to: number, start: number, duration: number, type: OscillatorType = 'sine', volume = 0.09) {
+// ---------------------------------------------------------------------------
+// The prize sound gets its own bus, because it is the one cue that is allowed
+// to ring for a whole second: any other sound fades that bus out at once.
+// ---------------------------------------------------------------------------
+let prizeBus: GainNode | null = null
+let prizeSources: AudioScheduledSourceNode[] = []
+
+function prizeChannel(): GainNode | null {
+  if (muted) return null
+  if (!ctx) unlockAudio()
+  if (!ctx) return null
+  if (!prizeBus) {
+    prizeBus = ctx.createGain()
+    prizeBus.gain.value = 1
+    prizeBus.connect(ctx.destination)
+  }
+  return prizeBus
+}
+
+/** Silence whatever is left of the prize sound. Safe to call any time. */
+function stopPrize() {
+  const bus = prizeBus
+  const sources = prizeSources
+  prizeBus = null
+  prizeSources = []
+  if (!bus || !ctx) return
+  try {
+    const now = ctx.currentTime
+    bus.gain.cancelScheduledValues(now)
+    bus.gain.setValueAtTime(bus.gain.value, now)
+    bus.gain.linearRampToValueAtTime(0, now + 0.04)
+    for (const source of sources) {
+      try {
+        source.stop(now + 0.06)
+      } catch {
+        /* already finished */
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+function glide(
+  from: number,
+  to: number,
+  start: number,
+  duration: number,
+  type: OscillatorType = 'sine',
+  volume = 0.09,
+  dest?: AudioNode,
+  register?: (s: AudioScheduledSourceNode) => void,
+) {
   if (muted) return
   try {
     if (!ctx) unlockAudio()
@@ -51,16 +96,23 @@ function glide(from: number, to: number, start: number, duration: number, type: 
     gain.gain.setValueAtTime(0, ctx.currentTime + start)
     gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + start + 0.03)
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + duration)
-    osc.connect(gain).connect(ctx.destination)
+    osc.connect(gain).connect(dest ?? ctx.destination)
     osc.start(ctx.currentTime + start)
     osc.stop(ctx.currentTime + start + duration + 0.05)
+    register?.(osc)
   } catch {
     /* ignore */
   }
 }
 
-/** Filtered noise: whooshes, sparks, rumbles. */
-function noise(start: number, duration: number, opts: { type?: BiquadFilterType; freq?: number; sweepTo?: number; q?: number; volume?: number } = {}) {
+/** Filtered noise: whooshes, sparks, glitters. */
+function noise(
+  start: number,
+  duration: number,
+  opts: { type?: BiquadFilterType; freq?: number; sweepTo?: number; q?: number; volume?: number } = {},
+  dest?: AudioNode,
+  register?: (s: AudioScheduledSourceNode) => void,
+) {
   if (muted) return
   try {
     if (!ctx) unlockAudio()
@@ -81,14 +133,23 @@ function noise(start: number, duration: number, opts: { type?: BiquadFilterType;
     gain.gain.setValueAtTime(0, c.currentTime + start)
     gain.gain.linearRampToValueAtTime(opts.volume ?? 0.07, c.currentTime + start + 0.02)
     gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + start + duration)
-    src.connect(filter).connect(gain).connect(c.destination)
+    src.connect(filter).connect(gain).connect(dest ?? c.destination)
     src.start(c.currentTime + start)
+    register?.(src)
   } catch {
     /* ignore */
   }
 }
 
-function tone(freq: number, start: number, duration: number, type: OscillatorType = 'sine', volume = 0.12) {
+function tone(
+  freq: number,
+  start: number,
+  duration: number,
+  type: OscillatorType = 'sine',
+  volume = 0.12,
+  dest?: AudioNode,
+  register?: (s: AudioScheduledSourceNode) => void,
+) {
   if (muted) return
   try {
     if (!ctx) unlockAudio()
@@ -100,9 +161,10 @@ function tone(freq: number, start: number, duration: number, type: OscillatorTyp
     gain.gain.setValueAtTime(0, ctx.currentTime + start)
     gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + start + 0.02)
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + duration)
-    osc.connect(gain).connect(ctx.destination)
+    osc.connect(gain).connect(dest ?? ctx.destination)
     osc.start(ctx.currentTime + start)
     osc.stop(ctx.currentTime + start + duration + 0.05)
+    register?.(osc)
   } catch {
     /* ignore */
   }
@@ -110,90 +172,62 @@ function tone(freq: number, start: number, duration: number, type: OscillatorTyp
 
 export const sfx = {
   tap() {
+    stopPrize()
     tone(660, 0, 0.08, 'sine', 0.05)
   },
   award() {
+    stopPrize()
     tone(523, 0, 0.18)
     tone(659, 0.09, 0.18)
     tone(784, 0.18, 0.3)
   },
   deduct() {
+    stopPrize()
     tone(392, 0, 0.2, 'triangle', 0.09)
     tone(311, 0.1, 0.28, 'triangle', 0.09)
   },
   attendance() {
+    stopPrize()
     tone(587, 0, 0.12)
     tone(880, 0.08, 0.16)
   },
   save() {
+    stopPrize()
     tone(523, 0, 0.12)
     tone(784, 0.1, 0.2)
   },
   error() {
+    stopPrize()
     tone(220, 0, 0.25, 'sawtooth', 0.05)
   },
   delete() {
+    stopPrize()
     tone(330, 0, 0.15, 'triangle', 0.08)
   },
   fanfare() {
+    stopPrize()
     ;[523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.35, 'triangle', 0.1))
   },
-  /** A short signature cue per skill effect (all synthesised, anime-inspired). */
-  skill(id: FxId) {
-    impact()
-    switch (id) {
-      case 'sharingan':
-        // metallic shimmer falling into a low, ominous hum
-        noise(0, 0.55, { freq: 1400, sweepTo: 200, q: 7, volume: 0.08 })
-        glide(880, 200, 0.02, 0.55, 'sine', 0.06)
-        tone(1568, 0.16, 0.5, 'triangle', 0.05)
-        tone(1046, 0.28, 0.7, 'sine', 0.04)
-        break
-      case 'rasengan':
-        // swirling orb: noise spiralling up under a rising hum
-        noise(0, 0.95, { freq: 320, sweepTo: 2400, q: 2.5, volume: 0.07 })
-        glide(170, 640, 0, 0.85, 'sawtooth', 0.045)
-        glide(260, 780, 0.12, 0.7, 'sine', 0.04)
-        break
-      case 'chidori':
-        // crackling static and a short zap
-        ;[0, 0.05, 0.11, 0.17, 0.24, 0.32].forEach((t, i) =>
-          noise(t, 0.06, { type: 'highpass', freq: 2400 + i * 280, q: 0.7, volume: 0.075 }),
-        )
-        glide(2600, 380, 0.02, 0.4, 'sawtooth', 0.05)
-        break
-      case 'hiraishin':
-        // yellow flash: instant whoosh + two high blips
-        noise(0, 0.32, { freq: 3200, sweepTo: 280, q: 1.6, volume: 0.09 })
-        tone(1760, 0.03, 0.12, 'sine', 0.06)
-        tone(2349, 0.1, 0.16, 'sine', 0.04)
-        break
-      case 'clone':
-        // two soft smoke puffs
-        noise(0, 0.14, { type: 'lowpass', freq: 700, volume: 0.07 })
-        noise(0.15, 0.14, { type: 'lowpass', freq: 520, volume: 0.06 })
-        tone(300, 0.02, 0.12, 'triangle', 0.05)
-        break
-      case 'susanoo':
-        // deep boom under a dark, wide chord
-        glide(95, 52, 0, 1.2, 'sine', 0.11)
-        ;[130, 155, 196].forEach((f, i) => tone(f, 0.06 + i * 0.03, 1.25, 'sawtooth', 0.024))
-        noise(0, 0.8, { type: 'lowpass', freq: 240, volume: 0.06 })
-        break
-      case 'truth':
-        // gathering light: rising sweep into a bell
-        glide(220, 1500, 0, 0.7, 'sine', 0.07)
-        noise(0, 0.8, { freq: 520, sweepTo: 4200, q: 1.3, volume: 0.06 })
-        tone(1046, 0.45, 0.7, 'triangle', 0.05)
-        break
-      case 'amaterasu':
-        // black flame: low rumble with a slow, dark swell
-        glide(72, 40, 0, 1.2, 'sine', 0.12)
-        noise(0, 1, { freq: 1800, sweepTo: 110, q: 3, volume: 0.07 })
-        tone(98, 0.1, 1, 'sawtooth', 0.03)
-        break
-      default:
-        ;[784, 1046, 1318].forEach((f, i) => tone(f, i * 0.07, 0.3, 'triangle', 0.07))
-    }
+  /**
+   * The skill sound: a prize. A bright sparkle, the winning arpeggio and a
+   * warm chord that carries it to a full second — unless another sound cuts
+   * in, which fades it out immediately.
+   */
+  skill() {
+    stopPrize()
+    const bus = prizeChannel()
+    if (!bus) return
+    const keep = (source: AudioScheduledSourceNode) => prizeSources.push(source)
+
+    // A sparkle that rises first, like a hand lifting the lid of a gift.
+    glide(1046, 2637, 0, 0.35, 'sine', 0.05, bus, keep)
+    // The prize itself: a rising major arpeggio.
+    ;[659.25, 783.99, 987.77, 1318.51].forEach((f, i) => tone(f, i * 0.08, 0.46, 'triangle', 0.075, bus, keep))
+    // A warm chord underneath, ringing to the end of the second.
+    ;[523.25, 659.25, 783.99].forEach((f, i) => tone(f, 0.3 + i * 0.012, 0.7, 'sine', 0.05, bus, keep))
+    // Glitter across the top.
+    noise(0.06, 0.55, { freq: 2600, sweepTo: 6400, q: 0.9, volume: 0.035 }, bus, keep)
+    // A last high chime as the chord settles.
+    tone(2637.02, 0.58, 0.42, 'sine', 0.03, bus, keep)
   },
 }
