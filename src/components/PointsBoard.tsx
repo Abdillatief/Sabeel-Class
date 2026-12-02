@@ -16,6 +16,14 @@ import { sfx } from '../lib/sound'
 import { notifyError, safe } from '../lib/errors'
 import { awardPointsBatch, createClass, createStudent, deleteClass, deletePointEvent, deletePointEvents, renameClass } from '../services/store'
 
+// Three ways to celebrate. One is picked per award (never the same twice in a
+// row for the same student), so a class does not clap in perfect unison.
+const CHEERS = [
+  { cls: 'animate-cheer-jump', emoji: '✨' },
+  { cls: 'animate-cheer-clap', emoji: '👏' },
+  { cls: 'animate-cheer-hop', emoji: '🎉' },
+] as const
+
 interface Props {
   teacher: Teacher
   classes: SabeelClass[]
@@ -54,8 +62,9 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<Toast | null>(null)
   const [burst, setBurst] = useState<{ key: number; points: number; skill: string; fx: FxId } | null>(null)
-  const [reaction, setReaction] = useState<Record<string, { key: number; up: boolean }>>({})
+  const [reaction, setReaction] = useState<Record<string, { key: number; up: boolean; cheer: number }>>({})
   const knownEvents = useRef<Set<string> | null>(null)
+  const lastCheer = useRef<Record<string, number>>({})
   const reactionTimer = useRef<number | null>(null)
   const [busy, setBusy] = useState(false)
   const cancelled = useRef<Set<string>>(new Set())
@@ -89,13 +98,19 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
       return
     }
     const known = knownEvents.current
-    const fresh: Record<string, { key: number; up: boolean }> = {}
+    const fresh: Record<string, { key: number; up: boolean; cheer: number }> = {}
     for (const e of events) {
       if (known.has(e.id)) continue
       known.add(e.id)
       if (Date.now() - e.createdAt > 20000) continue
       const current = fresh[e.studentId]
-      if (!current || e.createdAt >= current.key) fresh[e.studentId] = { key: e.createdAt, up: e.points > 0 }
+      if (!current || e.createdAt >= current.key) {
+        const previous = lastCheer.current[e.studentId]
+        let pick = Math.floor(Math.random() * CHEERS.length)
+        if (pick === previous) pick = (pick + 1) % CHEERS.length
+        lastCheer.current[e.studentId] = pick
+        fresh[e.studentId] = { key: e.createdAt, up: e.points > 0, cheer: pick }
+      }
     }
     if (Object.keys(fresh).length === 0) return
     setReaction((prev) => ({ ...prev, ...fresh }))
@@ -540,7 +555,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                   <span className="animate-stand block" style={{ animationDelay: `${(i % 5) * 380}ms` }}>
                     <span
                       key={react?.key ?? 'calm'}
-                      className={`block ${react ? (react.up ? 'animate-cheer' : 'animate-sulk') : ''}`}
+                      className={`block ${react ? (react.up ? CHEERS[react.cheer].cls : 'animate-sulk') : ''}`}
                     >
                       <img
                         src={avatarFigure(s.avatar)}
@@ -558,7 +573,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                     aria-hidden
                     className={`pointer-events-none absolute left-1/2 top-8 z-10 ml-5 text-base ${react.up ? 'animate-emote-up' : 'animate-emote-down'}`}
                   >
-                    {react.up ? '✨' : '💧'}
+                    {react.up ? CHEERS[react.cheer].emoji : '💧'}
                   </span>
                 )}
                 <span

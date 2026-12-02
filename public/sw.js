@@ -1,7 +1,7 @@
 // Sabeel Class service worker — app-shell caching only.
 // Navigation and Firebase always go to the network first, so a new
 // deployment is never hidden behind a stale cache.
-const CACHE = 'sabeel-class-v1'
+const CACHE = 'sabeel-class-v2'
 const SHELL = ['/', '/index.html', '/icon-192.png', '/icon-512.png', '/sabeel-logo.jpg', '/manifest.webmanifest']
 
 self.addEventListener('install', (e) => {
@@ -27,7 +27,9 @@ self.addEventListener('fetch', (e) => {
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/avatars/') ||
     url.pathname.endsWith('.png') ||
-    url.pathname.endsWith('.jpg')
+    url.pathname.endsWith('.jpg') ||
+    url.pathname.endsWith('.webp') ||
+    url.pathname.endsWith('.woff2')
 
   if (isStatic) {
     // Hashed bundles, avatars and icons: cache first.

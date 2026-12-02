@@ -193,15 +193,48 @@ button:active { transform: scale(0.985); }
 }
 .animate-stand { animation: stand-bob 3.6s ease-in-out infinite; transform-origin: bottom center; }
 
-/* Points earned: the student hops. Points lost: a small slump. */
-@keyframes student-cheer {
+/* Points earned: the student celebrates in one of three ways — a big jump,
+   a clap, or two quick hops. Each one squashes into the floor before it
+   leaves, so the body reads as having weight. */
+@keyframes cheer-jump {
   0% { transform: translateY(0) scale(1, 1); }
-  20% { transform: translateY(-16%) scale(1.05, 0.95); }
-  42% { transform: translateY(0) scale(0.97, 1.04); }
-  62% { transform: translateY(-9%) scale(1.02, 0.99); }
+  14% { transform: translateY(1%) scale(1.06, 0.92); }
+  26% { transform: translateY(-4%) scale(0.97, 1.05); }
+  48% { transform: translateY(-24%) scale(0.99, 1.03) rotate(-1.5deg); }
+  64% { transform: translateY(-20%) scale(1, 1.02) rotate(1.5deg); }
+  80% { transform: translateY(0) scale(1.05, 0.94); }
+  90% { transform: translateY(0) scale(0.99, 1.01); }
   100% { transform: translateY(0) scale(1, 1); }
 }
-.animate-cheer { animation: student-cheer 0.72s cubic-bezier(0.34, 1.4, 0.5, 1) both; transform-origin: bottom center; }
+.animate-cheer-jump { animation: cheer-jump 0.9s cubic-bezier(0.32, 1.2, 0.36, 1) both; transform-origin: bottom center; }
+
+@keyframes cheer-clap {
+  0% { transform: translateY(0) rotate(0deg) scale(1, 1); }
+  12% { transform: translateY(-2%) rotate(-2.5deg) scale(1.03, 0.98); }
+  24% { transform: translateY(0) rotate(2.5deg) scale(0.99, 1.01); }
+  36% { transform: translateY(-2%) rotate(-2deg) scale(1.03, 0.98); }
+  48% { transform: translateY(0) rotate(2deg) scale(0.99, 1.01); }
+  60% { transform: translateY(-1.5%) rotate(-1.2deg) scale(1.02, 0.99); }
+  72% { transform: translateY(0) rotate(0.8deg) scale(1, 1); }
+  100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
+}
+.animate-cheer-clap { animation: cheer-clap 0.95s ease-in-out both; transform-origin: bottom center; }
+
+@keyframes cheer-hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  12% { transform: translateY(1%) scale(1.05, 0.94); }
+  26% { transform: translateY(-14%) scale(0.98, 1.03); }
+  38% { transform: translateY(0) scale(1.04, 0.95); }
+  50% { transform: translateY(-9%) scale(0.99, 1.02); }
+  62% { transform: translateY(0) scale(1.02, 0.97); }
+  74% { transform: translateY(-4%) scale(1, 1); }
+  88% { transform: translateY(0) scale(1, 1); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+.animate-cheer-hop { animation: cheer-hop 1s cubic-bezier(0.3, 1.15, 0.4, 1) both; transform-origin: bottom center; }
+
+/* Kept as an alias so any older markup still celebrates. */
+.animate-cheer { animation: cheer-jump 0.9s cubic-bezier(0.32, 1.2, 0.36, 1) both; transform-origin: bottom center; }
 
 @keyframes student-sulk {
   0% { transform: rotate(0deg) translateY(0) scaleY(1); filter: saturate(1) brightness(1); }

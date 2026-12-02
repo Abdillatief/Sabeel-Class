@@ -22,9 +22,11 @@ import { SkillsTab } from './components/SkillsTab'
 import { ProfileTab } from './components/ProfileTab'
 import { AdminTab } from './components/AdminTab'
 import { isMuted, setMuted, sfx } from './lib/sound'
+import { monthKey } from './lib/utils'
 import {
-  ensureDefaultSkills, getTeacher, listAttendance, listClasses, listPointEvents,
-  listReportSends, listSkills, listStudents, listTeachers,
+  archiveFinishedMonths, ensureDefaultSkills, getTeacher, subscribeAttendance, subscribeClasses,
+  subscribePointEvents, subscribeReportSends, subscribeSkills, subscribeStudents, subscribeTeacher,
+  subscribeTeachers,
 } from './services/store'
 
 type Tab = 'students' | 'attendance' | 'leaderboard' | 'report' | 'skills' | 'profile' | 'admin'
@@ -67,8 +69,8 @@ export default function App() {
   const [showTour, setShowTour] = useState(false)
   const [showDownload, setShowDownload] = useState(false)
   const inApp = isRunningInApp()
-  const justSignedInRef = useRef(false)
   const [loggedOut, setLoggedOut] = useState(false)
+  const [online, setOnline] = useState(() => navigator.onLine)
   const [tab, setTab] = useState<Tab>('students')
   const [apkUpdate, setApkUpdate] = useState<ApkUpdate | null>(null)
 
@@ -96,43 +98,83 @@ export default function App() {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([])
   const [sends, setSends] = useState<ReportSend[]>([])
   const [allTeachers, setAllTeachers] = useState<Teacher[]>([])
+  const liveStops = useRef<Array<() => void>>([])
+  const archivedMonth = useRef('')
 
-  const loadData = useCallback(async (t: Teacher) => {
-    setDataLoading(true)
+  const stopLive = useCallback(() => {
+    for (const stop of liveStops.current) stop()
+    liveStops.current = []
+  }, [])
+
+  // Everything the teacher sees follows the database instead of being fetched
+  // once: a point given on the phone appears on the tablet, an approval opens
+  // the account, and a profile edit updates the header — with no reload.
+  const startLive = useCallback((t: Teacher) => {
+    stopLive()
     setLoadError(false)
-    try {
-      const [cls, stu, skl, ev, att, snd] = await Promise.all([
-        listClasses(t.uid),
-        listStudents(t.uid),
-        ensureDefaultSkills(t.uid),
-        listPointEvents(t.uid),
-        listAttendance(t.uid),
-        listReportSends(t.uid),
-      ])
-      setClasses(cls); setStudents(stu); setSkills(skl); setEvents(ev); setAttendance(att); setSends(snd)
-      if (t.role === 'admin') setAllTeachers(await listTeachers())
-      return true
-    } catch (e) {
-      console.error('Failed to load data', e)
-      setLoadError(true)
-      notifyError(e)
-      return false
-    } finally {
+    if (t.status !== 'approved') {
       setDataLoading(false)
+      if (t.role === 'admin') liveStops.current.push(subscribeTeachers(setAllTeachers, () => { /* optional */ }))
+      return
     }
+    setDataLoading(true)
+    const pending = new Set(['teacher', 'classes', 'students', 'skills', 'events', 'attendance', 'sends'])
+    const mark = (key: string) => {
+      pending.delete(key)
+      if (pending.size === 0) setDataLoading(false)
+    }
+    const fail = (e: unknown) => {
+      setLoadError(true)
+      setDataLoading(false)
+      notifyError(e)
+    }
+    liveStops.current.push(
+      subscribeTeacher(t.uid, (next) => { if (next) setTeacher(next); mark('teacher') }, fail),
+      subscribeClasses(t.uid, (rows) => { setClasses(rows); mark('classes') }, fail),
+      subscribeStudents(t.uid, (rows) => { setStudents(rows); mark('students') }, fail),
+      subscribeSkills(t.uid, (rows) => { setSkills(rows); mark('skills') }, fail),
+      subscribePointEvents(t.uid, (rows) => { setEvents(rows); mark('events') }, fail),
+      subscribeAttendance(t.uid, (rows) => { setAttendance(rows); mark('attendance') }, fail),
+      subscribeReportSends(t.uid, (rows) => { setSends(rows); mark('sends') }, fail),
+    )
+    if (t.role === 'admin') liveStops.current.push(subscribeTeachers(setAllTeachers, fail))
+    // A brand-new teacher gets the default skills once; the live snapshot above
+    // then shows them without another fetch.
+    void ensureDefaultSkills(t.uid).catch((e) => console.error('Default skills', e))
+  }, [stopLive])
+
+  // Kept for the children's existing "after a write" callbacks: the writes are
+  // already reflected live, so this must not fetch the collections a second time.
+  const refresh = useCallback(() => { /* realtime */ }, [])
+
+  // A finished month is archived when the app opens, not only when somebody
+  // happens to visit the leaderboard that month.
+  useEffect(() => {
+    if (!teacher || teacher.status !== 'approved' || dataLoading || students.length === 0) return
+    const key = `${teacher.uid}:${monthKey()}`
+    if (archivedMonth.current === key) return
+    archivedMonth.current = key
+    void archiveFinishedMonths(teacher.uid, students, events).catch(() => { /* retried next open */ })
+  }, [teacher, dataLoading, students, events])
+
+  useEffect(() => {
+    const up = () => setOnline(true)
+    const down = () => setOnline(false)
+    window.addEventListener('online', up)
+    window.addEventListener('offline', down)
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down) }
   }, [])
 
   useEffect(() => {
     if (!auth) { setAuthLoading(false); return }
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u)
-      if (!u) { setTeacher(null); setAuthLoading(false); return }
+      if (!u) { stopLive(); setTeacher(null); setAuthLoading(false); return }
       try {
         const t = await getTeacher(u.uid)
         if (t) {
           setTeacher(t)
-          if (t.status === 'approved') await loadData(t)
-          else if (t.role === 'admin') setAllTeachers(await listTeachers())
+          startLive(t)
         } else {
           // Signed in with Google but no teacher doc yet (e.g. after a
           // re-install) — create it from the verified Google profile.
@@ -145,7 +187,7 @@ export default function App() {
           }
           if (db) await setDoc(doc(db, 'teachers', u.uid), fresh)
           setTeacher(fresh)
-          if (fresh.status === 'approved') await loadData(fresh)
+          startLive(fresh)
         }
       } catch (e) {
         console.error(e)
@@ -153,10 +195,11 @@ export default function App() {
         setAuthLoading(false)
       }
     })
-    return unsub
-  }, [loadData])
+    return () => { unsub(); stopLive() }
+  }, [startLive, stopLive])
 
   async function handleLogout() {
+    stopLive()
     try { if (auth) await signOut(auth) } catch { /* ignore */ }
     setTeacher(null); setUser(null); setLoggedOut(true)
     setClasses([]); setStudents([]); setSkills([]); setEvents([]); setAttendance([]); setSends([])
@@ -208,13 +251,8 @@ export default function App() {
   if (!user || !teacher) return <LoginScreen onShowDownload={() => setShowDownload(true)} onSignedIn={(t) => {
     setTeacher(t); setLoggedOut(false)
     if (t.status === 'approved') {
-      justSignedInRef.current = true
-      void loadData(t).then((ok) => {
-        if (ok && justSignedInRef.current) {
-          justSignedInRef.current = false
-          setWelcome(true)
-        }
-      })
+      startLive(t)
+      setWelcome(true)
     }
   }} />
 
@@ -352,6 +390,12 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-6xl px-3 sm:px-4 py-4 sm:py-6">
+        {!online && (
+          <div className="mb-4 flex items-center gap-2 rounded-2xl bg-amber-50 p-3 text-xs font-semibold text-amber-700 ring-1 ring-amber-100 animate-fade-up dark:bg-amber-900/20 dark:text-amber-300 dark:ring-amber-900/40">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+            لا يوجد اتصال — كل ما تسجّله يُحفظ على الجهاز ويُرفع تلقائياً لما الشبكة ترجع.
+          </div>
+        )}
         {apkUpdate && (
           <div className="mb-4">
             <UpdateBanner
@@ -366,7 +410,7 @@ export default function App() {
         {loadError && !dataLoading && (
           <div className="mb-4 rounded-2xl bg-rose-50 dark:bg-rose-900/20 ring-1 ring-rose-100 dark:ring-rose-900/40 p-4 flex flex-wrap items-center gap-3 animate-fade-up">
             <p className="flex-1 text-sm font-semibold text-rose-600 dark:text-rose-300">تعذّر تحميل بياناتك، تحقق من الاتصال وحاول مرة أخرى.</p>
-            <button onClick={() => loadData(teacher)} className="rounded-xl bg-rose-500 text-white px-4 py-2 text-sm font-bold">إعادة المحاولة</button>
+            <button onClick={() => startLive(teacher)} className="rounded-xl bg-rose-500 text-white px-4 py-2 text-sm font-bold">إعادة المحاولة</button>
           </div>
         )}
         {dataLoading ? (
@@ -374,14 +418,14 @@ export default function App() {
         ) : (
           // Keyed by tab: each section eases in when the teacher switches.
           <div key={tab} className="animate-rise">
-            {tab === 'students' && <PointsBoard teacher={teacher} classes={classes} students={students} skills={skills} events={events} onReload={() => loadData(teacher)} onEventsChange={setEvents} />}
-            {tab === 'attendance' && <AttendanceTab teacher={teacher} classes={classes} students={students} onReload={() => loadData(teacher)} />}
-            {tab === 'leaderboard' && <LeaderboardTab teacher={teacher} students={students} events={events} onReload={() => loadData(teacher)} />}
-            {tab === 'report' && <ReportTab teacher={teacher} students={students} events={events} attendance={attendance} sends={sends} onReload={() => loadData(teacher)} />}
-            {tab === 'skills' && <SkillsTab teacher={teacher} skills={skills} onReload={() => loadData(teacher)} />}
-            {tab === 'profile' && <ProfileTab teacher={teacher} classes={classes} students={students} events={events} attendance={attendance} sends={sends} onReload={() => loadData(teacher)} onLogout={handleLogout} onShowTour={() => setShowTour(true)} />}
+            {tab === 'students' && <PointsBoard teacher={teacher} classes={classes} students={students} skills={skills} events={events} onReload={refresh} onEventsChange={setEvents} />}
+            {tab === 'attendance' && <AttendanceTab teacher={teacher} classes={classes} students={students} onReload={refresh} />}
+            {tab === 'leaderboard' && <LeaderboardTab teacher={teacher} students={students} events={events} onReload={refresh} />}
+            {tab === 'report' && <ReportTab teacher={teacher} students={students} events={events} attendance={attendance} sends={sends} onReload={refresh} />}
+            {tab === 'skills' && <SkillsTab teacher={teacher} skills={skills} onReload={refresh} />}
+            {tab === 'profile' && <ProfileTab teacher={teacher} classes={classes} students={students} events={events} attendance={attendance} sends={sends} onReload={refresh} onLogout={handleLogout} onShowTour={() => setShowTour(true)} />}
             {tab === 'admin' && teacher.role === 'admin' && (
-              <AdminTab teacherId={teacher.uid} teachers={allTeachers} onReload={async () => { setAllTeachers(await listTeachers()) }} archiveData={{ students, events }} />
+              <AdminTab teacherId={teacher.uid} teachers={allTeachers} onReload={refresh} archiveData={{ students, events }} />
             )}
           </div>
         )}

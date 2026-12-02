@@ -33,14 +33,23 @@ service cloud.firestore {
       // A teacher can read their own doc; admin can read all (approval queue).
       allow read: if request.auth.uid == uid || isAdmin();
       // A user can create only their own teacher doc, with their own uid/email.
-      // role/status are set by the app: admin email gets role admin + approved,
-      // everyone else gets role teacher + pending. The rules cannot verify the
-      // Google email server-side here — the app must never trust a client-typed
-      // email; the admin check below relies on the authenticated email in the
-      // teacher doc, which the app writes from the verified Google profile.
+      // The role cannot be claimed by typing it: every new account is a PENDING
+      // teacher, and only the academy owner's VERIFIED Google address may be
+      // created straight away as an approved admin. Before this check existed
+      // any signed-in account could write role: 'admin' on its own document
+      // and then read every teacher's classes, students and points.
       allow create: if request.auth.uid == uid
         && request.resource.data.uid == uid
-        && request.resource.data.email == request.auth.token.email;
+        && request.resource.data.email == request.auth.token.email
+        && (
+          (request.resource.data.role == 'teacher' && request.resource.data.status == 'pending')
+          || (
+            request.resource.data.role == 'admin'
+            && request.resource.data.status == 'approved'
+            && request.auth.token.email_verified == true
+            && request.auth.token.email.lower() == 'prnccrft@gmail.com'
+          )
+        );
       // A teacher may update only their own profile fields (name, photo, phone).
       // They may NOT change their own role or status.
       allow update: if request.auth.uid == uid
@@ -93,6 +102,15 @@ service cloud.firestore {
       allow read: if isApprovedTeacher() && (resource.data.teacherId == request.auth.uid || isAdmin());
       allow create: if isApprovedTeacher() && request.resource.data.teacherId == request.auth.uid;
       allow update, delete: if isApprovedTeacher() && resource.data.teacherId == request.auth.uid;
+    }
+
+    // Recycle bin: a deleted student is copied here (with their points and
+    // attendance marks) before anything is removed, so a wrong tap can be
+    // undone. Only its owner can read, write or empty it.
+    match /trash/{id} {
+      allow read: if isApprovedTeacher() && resource.data.teacherId == request.auth.uid;
+      allow create: if isApprovedTeacher() && request.resource.data.teacherId == request.auth.uid;
+      allow delete: if isApprovedTeacher() && resource.data.teacherId == request.auth.uid;
     }
 
     // Deny everything else by default.

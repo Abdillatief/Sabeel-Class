@@ -27,15 +27,15 @@ directly, so the rules are what actually protect the data.
 
 ## Known limitations (be honest about them)
 
-- **The admin email is checked in the app, not in the rules.** Firestore
-  rules cannot verify a Google email by themselves; they check the `role`
-  field on the teacher document. The app writes `role: 'admin'` only when
-  the *verified* Google profile email (from Firebase Auth, not a typed
-  field) equals `VITE_ADMIN_EMAIL`. The first account to register with
-  that email becomes admin. **Register first with prnccrft@gmail.com**
-  before inviting other teachers, and check the teacher list in Academy
-  Management afterwards. If a wrong account ever gets admin, demote it
-  from the admin panel (or directly in Firestore).
+- **The admin role is enforced in the rules.** A teacher document can only
+  be created as `role: 'teacher'` + `status: 'pending'`; the single exception
+  is `role: 'admin'` for the academy owner's *verified* Google address, which
+  is hard-coded in `firestore.rules` (`prnccrft@gmail.com`). Before this was
+  added, any signed-in account could write `role: 'admin'` on its own
+  document and then read every teacher's data. Changing `VITE_ADMIN_EMAIL`
+  alone no longer grants admin — the same address must be updated in the
+  rules and republished. If a wrong account ever gets admin, demote it from
+  the admin panel (or directly in Firestore).
 - **No parent/student login in v1.** Parent reports are shared by the
   teacher via a WhatsApp link / copied text. Do not put a parent's
   report link anywhere public — the `wa.me` link contains the student's

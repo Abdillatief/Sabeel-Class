@@ -1,9 +1,9 @@
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, getDocs, orderBy, query,
-  setDoc, updateDoc, where, writeBatch, type DocumentData,
+  addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query,
+  setDoc, updateDoc, where, writeBatch, type DocumentData, type WriteBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase'
-import { DEFAULT_NEEDS_WORK, DEFAULT_SKILLS, type AttendanceRecord, type MonthlyArchive, type PointEvent, type ReportSend, type SabeelClass, type Skill, type Student, type Teacher } from '../types'
+import { DEFAULT_NEEDS_WORK, DEFAULT_SKILLS, type AttendanceMark, type AttendanceRecord, type MonthlyArchive, type PointEvent, type ReportSend, type SabeelClass, type Skill, type Student, type Teacher } from '../types'
 import { monthKey, rankRows } from '../lib/utils'
 
 function mustDb() {
@@ -29,6 +29,72 @@ async function list<T>(coll: string, teacherId: string, orderField = 'createdAt'
     if (typeof av === 'number' && typeof bv === 'number') return av - bv
     return String(av ?? '').localeCompare(String(bv ?? ''))
   })
+}
+
+// --- Realtime ---
+// Everything the teacher sees follows the database. A point awarded on the
+// phone appears on the tablet, an approval from the admin panel unlocks the
+// teacher's account, and nothing needs a manual reload.
+function subscribeRows<T>(
+  coll: string,
+  teacherId: string,
+  onRows: (rows: T[]) => void,
+  onError: (e: unknown) => void,
+  orderField = 'createdAt',
+): () => void {
+  try {
+    const q = query(collection(mustDb(), coll), where('teacherId', '==', teacherId))
+    return onSnapshot(q, (snap) => {
+      const rows = snap.docs.map((d) => to<T>(d.id, d.data()))
+      rows.sort((a, b) => {
+        const av = (a as Record<string, unknown>)[orderField]
+        const bv = (b as Record<string, unknown>)[orderField]
+        if (typeof av === 'number' && typeof bv === 'number') return av - bv
+        return String(av ?? '').localeCompare(String(bv ?? ''))
+      })
+      onRows(rows)
+    }, onError)
+  } catch (e) {
+    onError(e)
+    return () => { /* nothing was opened */ }
+  }
+}
+
+export const subscribeClasses = (teacherId: string, onRows: (rows: SabeelClass[]) => void, onError: (e: unknown) => void) =>
+  subscribeRows<SabeelClass>('classes', teacherId, onRows, onError)
+export const subscribeStudents = (teacherId: string, onRows: (rows: Student[]) => void, onError: (e: unknown) => void) =>
+  subscribeRows<Student>('sc_students', teacherId, onRows, onError)
+export const subscribeSkills = (teacherId: string, onRows: (rows: Skill[]) => void, onError: (e: unknown) => void) =>
+  subscribeRows<Skill>('skills', teacherId, onRows, onError)
+export const subscribePointEvents = (teacherId: string, onRows: (rows: PointEvent[]) => void, onError: (e: unknown) => void) =>
+  subscribeRows<PointEvent>('pointEvents', teacherId, onRows, onError)
+export const subscribeReportSends = (teacherId: string, onRows: (rows: ReportSend[]) => void, onError: (e: unknown) => void) =>
+  subscribeRows<ReportSend>('reportSends', teacherId, onRows, onError)
+
+// Attendance is sorted by its date string, not by createdAt.
+export const subscribeAttendance = (teacherId: string, onRows: (rows: AttendanceRecord[]) => void, onError: (e: unknown) => void) =>
+  subscribeRows<AttendanceRecord>('attendance', teacherId, onRows, onError, 'date')
+
+export function subscribeTeacher(uid: string, onRow: (t: Teacher | null) => void, onError: (e: unknown) => void): () => void {
+  try {
+    return onSnapshot(doc(mustDb(), 'teachers', uid), (snap) => {
+      onRow(snap.exists() ? to<Teacher>(snap.id, snap.data()) : null)
+    }, onError)
+  } catch (e) {
+    onError(e)
+    return () => { /* nothing was opened */ }
+  }
+}
+
+export function subscribeTeachers(onRows: (rows: Teacher[]) => void, onError: (e: unknown) => void): () => void {
+  try {
+    return onSnapshot(query(collection(mustDb(), 'teachers'), orderBy('createdAt', 'asc')), (snap) => {
+      onRows(snap.docs.map((d) => to<Teacher>(d.id, d.data())))
+    }, onError)
+  } catch (e) {
+    onError(e)
+    return () => { /* nothing was opened */ }
+  }
 }
 
 // --- Teachers ---
@@ -94,6 +160,80 @@ export async function deleteStudent(id: string, teacherId: string) {
   }
   batch.delete(doc(db, 'sc_students', id))
   await batch.commit()
+}
+
+// --- Recycle bin ---
+// Deleting a student is never immediate: their document, every point they
+// earned and their marks in every attendance sheet are copied to `trash`
+// first, so a wrong tap is one click away from being undone.
+export interface TrashItem {
+  id: string
+  teacherId: string
+  kind: 'student'
+  createdAt: number
+  name: string
+  student: Student
+  events: PointEvent[]
+  attendance: Array<{ classId: string; date: string; marks: Record<string, AttendanceMark> }>
+}
+
+export async function moveStudentToTrash(student: Student, teacherId: string): Promise<void> {
+  const database = mustDb()
+  const eventSnap = await getDocs(query(collection(database, 'pointEvents'), where('studentId', '==', student.id)))
+  const events = eventSnap.docs
+    .filter((d) => d.data().teacherId === teacherId)
+    .map((d) => to<PointEvent>(d.id, d.data()))
+
+  const sheetSnap = await getDocs(query(collection(database, 'attendance'), where('teacherId', '==', teacherId)))
+  const attendance: TrashItem['attendance'] = []
+  for (const d of sheetSnap.docs) {
+    const marks = (d.data().marks ?? {}) as Record<string, AttendanceMark>
+    if (!(student.id in marks)) continue
+    attendance.push({ classId: String(d.data().classId ?? ''), date: String(d.data().date ?? ''), marks: { [student.id]: marks[student.id] } })
+  }
+
+  await addDoc(collection(database, 'trash'), {
+    teacherId, kind: 'student', createdAt: Date.now(), name: student.name, student, events, attendance,
+  })
+  await deleteStudent(student.id, teacherId)
+}
+
+export async function listTrash(teacherId: string): Promise<TrashItem[]> {
+  const snap = await getDocs(query(collection(mustDb(), 'trash'), where('teacherId', '==', teacherId)))
+  return snap.docs
+    .map((d) => to<TrashItem>(d.id, d.data()))
+    .sort((a, b) => b.createdAt - a.createdAt)
+}
+
+async function commitChunks(actions: Array<(batch: WriteBatch) => void>) {
+  if (actions.length === 0) return
+  const database = mustDb()
+  for (let i = 0; i < actions.length; i += 400) {
+    const batch = writeBatch(database)
+    for (const act of actions.slice(i, i + 400)) act(batch)
+    await batch.commit()
+  }
+}
+
+export async function restoreTrashItem(item: TrashItem, teacherId: string): Promise<void> {
+  const actions: Array<(batch: WriteBatch) => void> = []
+  const student: Student = { ...item.student, teacherId }
+  actions.push((batch) => batch.set(doc(mustDb(), 'sc_students', student.id), student))
+  for (const ev of item.events) {
+    actions.push((batch) => batch.set(doc(mustDb(), 'pointEvents', ev.id), { ...ev, teacherId }))
+  }
+  for (const sheet of item.attendance) {
+    const id = `${teacherId}_${sheet.classId}_${sheet.date}`
+    actions.push((batch) => batch.set(doc(mustDb(), 'attendance', id), {
+      teacherId, classId: sheet.classId, date: sheet.date, marks: sheet.marks, updatedAt: Date.now(),
+    }, { merge: true }))
+  }
+  actions.push((batch) => batch.delete(doc(mustDb(), 'trash', item.id)))
+  await commitChunks(actions)
+}
+
+export async function deleteTrashItem(id: string): Promise<void> {
+  await deleteDoc(doc(mustDb(), 'trash', id))
 }
 
 // --- Skills ---
@@ -214,4 +354,67 @@ export async function logReportSend(teacherId: string, data: Omit<ReportSend, 'i
 }
 export async function listReportSends(teacherId: string): Promise<ReportSend[]> {
   return list<ReportSend>('reportSends', teacherId)
+}
+
+// --- Full backup ---
+// One JSON file with everything this teacher owns. It is the only copy that
+// survives a lost account, a wrong bulk delete or a Firestore mishap, and it
+// can be loaded back into any account.
+export interface Backup {
+  app: 'sabeel-class'
+  version: 1
+  exportedAt: number
+  classes: SabeelClass[]
+  students: Student[]
+  skills: Skill[]
+  pointEvents: PointEvent[]
+  attendance: AttendanceRecord[]
+  monthlyArchives: MonthlyArchive[]
+  reportSends: ReportSend[]
+}
+
+export async function buildBackup(teacherId: string): Promise<Backup> {
+  const [classes, students, skills, pointEvents, attendance, monthlyArchives, reportSends] = await Promise.all([
+    listClasses(teacherId),
+    listStudents(teacherId),
+    listSkills(teacherId),
+    listPointEvents(teacherId),
+    listAttendance(teacherId),
+    listArchives(teacherId),
+    listReportSends(teacherId),
+  ])
+  return {
+    app: 'sabeel-class', version: 1, exportedAt: Date.now(),
+    classes, students, skills, pointEvents, attendance, monthlyArchives, reportSends,
+  }
+}
+
+// Restores a backup into the signed-in teacher's account: documents keep the
+// ids they had, and the owner is always rewritten to the current account so a
+// file can be moved between teachers.
+export async function applyBackup(teacherId: string, raw: unknown): Promise<number> {
+  const data = raw as Partial<Backup> | null
+  if (!data || !Array.isArray(data.students) || !Array.isArray(data.classes)) {
+    throw Object.assign(new Error('bad-backup'), { code: 'bad-backup' })
+  }
+  const actions: Array<(batch: WriteBatch) => void> = []
+  const put = (coll: string, rows: unknown[] | undefined) => {
+    for (const row of rows ?? []) {
+      const record = row as Record<string, unknown>
+      const id = typeof record.id === 'string' ? record.id : ''
+      if (!id) continue
+      const next: Record<string, unknown> = { ...record, teacherId }
+      delete next.id
+      actions.push((batch) => batch.set(doc(mustDb(), coll, id), next))
+    }
+  }
+  put('classes', data.classes)
+  put('sc_students', data.students)
+  put('skills', data.skills)
+  put('pointEvents', data.pointEvents)
+  put('attendance', data.attendance)
+  put('monthlyArchives', data.monthlyArchives)
+  put('reportSends', data.reportSends)
+  await commitChunks(actions)
+  return actions.length
 }

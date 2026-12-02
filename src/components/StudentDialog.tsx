@@ -7,7 +7,7 @@ import { monthPoints, signedPoints, sumPoints, totalPoints } from '../lib/points
 import { monthKey } from '../lib/utils'
 import { sfx } from '../lib/sound'
 import { safe } from '../lib/errors'
-import { deleteStudent, updateStudent } from '../services/store'
+import { moveStudentToTrash, updateStudent } from '../services/store'
 
 export interface AwardInput {
   skillId: string
@@ -371,12 +371,13 @@ function CustomizePanel({ student, teacherId, onReload, onClose }: { student: St
         </button>
         <button
           onClick={async () => {
-            if (!confirm(`حذف الطالب "${student.name}" نهائياً؟ سيتم حذف نقاطه وسجلات حضوره أيضاً.`)) return
+            if (!confirm(`حذف الطالب "${student.name}"؟ سيُنقل هو ونقاطه وسجلات حضوره إلى سلة المحذوفات، وتقدر تسترجعه من «حسابي».`)) return
             await safe(async () => {
-              await deleteStudent(student.id, teacherId)
+              await moveStudentToTrash(student, teacherId)
               sfx.delete()
               onClose()
               onReload()
+              window.dispatchEvent(new CustomEvent('sabeel-notice', { detail: { message: 'تم النقل إلى سلة المحذوفات — يمكن الاسترجاع من «حسابي».' } }))
             })
           }}
           className="px-2 py-1.5 text-xs font-semibold text-rose-500 hover:text-rose-600"

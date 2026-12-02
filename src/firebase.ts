@@ -1,6 +1,8 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth'
-import { getFirestore, type Firestore } from 'firebase/firestore'
+import {
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, type Firestore,
+} from 'firebase/firestore'
 
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string | undefined,
@@ -20,7 +22,12 @@ let db: Firestore | null = null
 if (isFirebaseConfigured) {
   app = initializeApp(config)
   auth = getAuth(app)
-  db = getFirestore(app)
+  // A local cache on disk: the last loaded class stays readable with no
+  // network (a lesson starts before the signal does), and writes made offline
+  // are queued and sent by Firestore as soon as the connection returns.
+  db = initializeFirestore(app, {
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  })
 }
 
 export const googleProvider = new GoogleAuthProvider()

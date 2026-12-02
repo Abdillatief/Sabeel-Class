@@ -39,8 +39,9 @@ export function whatsappLink(phone: string | undefined, countryCode = '20', text
   return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ''}`
 }
 
-export function downloadTextFile(filename: string, text: string, mime = 'text/csv;charset=utf-8') {
-  const blob = new Blob(['\ufeff' + text], { type: mime })
+export function downloadTextFile(filename: string, text: string, mime = 'text/csv;charset=utf-8', bom = true) {
+  // The BOM makes Excel read Arabic CSV correctly; JSON must not have one.
+  const blob = new Blob([bom ? '\ufeff' + text : text], { type: mime })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
