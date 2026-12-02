@@ -88,12 +88,13 @@ export function LeaderboardTab({ teacher, students, events, onReload }: { teache
                   )}
                   <div
                     style={{ animationDelay: `${(3 - place) * 70}ms` }}
-                    className={`animate-podium mt-2 w-full ${h} rounded-t-2xl flex flex-col items-center justify-start pt-2 ${champion
+                    className={`animate-podium relative mt-2 w-full ${h} rounded-t-2xl flex flex-col items-center justify-start pt-2 ${champion
                       ? 'gloss-chip bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 text-white shadow-[0_-6px_24px_-8px_rgba(245,158,11,0.8)]'
                       : 'bg-sky-100 dark:bg-sky-900/40 text-slate-600 dark:text-slate-300'}`}
                   >
                     {icon}
-                    <span className={`font-bold ${champion ? 'text-xl' : 'text-lg'}`}>{place}</span>
+                    {/* The real rank, so a shared second place shows 2 on both pedestals. */}
+                    <span className={`font-bold ${champion ? 'text-xl' : 'text-lg'}`}>{row?.rank ?? place}</span>
                   </div>
                 </div>
               )

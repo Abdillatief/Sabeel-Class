@@ -245,7 +245,10 @@ button:active { transform: scale(0.985); }
 
 /* Points badge: a glossy sticker. A soft highlight sits on the top half and a
    sheen crosses it every few seconds, so the number reads at a glance. */
-.gloss-chip { position: relative; overflow: hidden; isolation: isolate; }
+/* No position here on purpose: the chip must keep the positioning its own
+   utility class gives it (absolute for the board badge, relative for the
+   podium), otherwise every badge drops out of place. */
+.gloss-chip { overflow: hidden; isolation: isolate; }
 .gloss-chip::before {
   content: '';
   position: absolute;
