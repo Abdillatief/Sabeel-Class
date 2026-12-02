@@ -497,7 +497,10 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                 className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_28%_6%,rgba(255,255,255,0.5),transparent_56%)]"
               />
               {bubbleOn && (
-                <span key={classPts} className="animate-pop absolute left-2 top-2 rounded-md bg-white/25 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums backdrop-blur-sm">
+                <span
+                  key={classPts}
+                  className="animate-pop gloss-chip absolute left-2 top-2 flex min-w-9 items-center justify-center rounded-full bg-white/30 px-2 py-0.5 text-[13px] font-extrabold tabular-nums text-white shadow-[0_5px_12px_-5px_rgba(15,23,42,0.55)] ring-1 ring-inset ring-white/50 backdrop-blur-sm"
+                >
                   {classPts}
                 </span>
               )}
@@ -533,11 +536,15 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                 }`}
               >
                 {bubbleOn && (
-                  <span key={pts} className={`animate-pop absolute left-2 top-2 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
-                    pts < 0
-                      ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400'
-                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                  }`}>
+                  <span
+                    key={pts}
+                    aria-label={`${pts} نقطة`}
+                    className={`animate-pop gloss-chip absolute left-2 top-2 flex min-w-9 items-center justify-center rounded-full px-2 py-0.5 text-[13px] font-extrabold tabular-nums text-white ring-1 ring-inset ring-white/45 ${
+                      pts < 0
+                        ? 'bg-gradient-to-b from-rose-400 to-rose-600 shadow-[0_5px_12px_-5px_rgba(225,29,72,0.9)]'
+                        : 'bg-gradient-to-b from-sky-400 to-sky-600 shadow-[0_5px_12px_-5px_rgba(2,132,199,0.9)]'
+                    }`}
+                  >
                     {pts}
                   </span>
                 )}

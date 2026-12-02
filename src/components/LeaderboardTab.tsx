@@ -65,29 +65,39 @@ export function LeaderboardTab({ teacher, students, events, onReload }: { teache
           <div className="grid grid-cols-3 gap-2 items-end">
             {[
               { row: top3[1], place: 2, h: 'h-20', icon: <Medal className="text-slate-400" size={20} /> },
-              { row: top3[0], place: 1, h: 'h-28', icon: <Crown className="text-amber-500 animate-crown" size={22} /> },
+              { row: top3[0], place: 1, h: 'h-32', icon: <Crown className="animate-crown text-amber-50" size={26} /> },
               { row: top3[2], place: 3, h: 'h-16', icon: <Medal className="text-amber-700" size={20} /> },
-            ].map(({ row, place, h, icon }) => (
-              <div key={place} className="flex flex-col items-center animate-fade-up">
-                {row ? (
-                  <>
-                    <Avatar variant={row.avatar} color={row.color} size={place === 1 ? 64 : 52} />
-                    <p className="mt-1 text-sm font-bold text-center truncate max-w-full">{row.name}</p>
-                    <p className="text-xs text-sky-600 font-bold">{row.points} نقطة</p>
-                    {place === 1 && <span className="mt-1 rounded-full bg-amber-400 text-white text-[11px] font-bold px-2 py-0.5 shadow-sm">بطل الشهر</span>}
-                  </>
-                ) : (
-                  <p className="text-xs text-slate-400">—</p>
-                )}
-                <div
-                  style={{ animationDelay: `${(3 - place) * 70}ms` }}
-                  className={`animate-podium mt-2 w-full ${h} rounded-t-2xl flex flex-col items-center justify-start pt-2 ${place === 1 ? 'bg-amber-400/80 text-white' : 'bg-sky-100 dark:bg-sky-900/40 text-slate-600 dark:text-slate-300'}`}
-                >
-                  {icon}
-                  <span className="font-bold text-lg">{place}</span>
+            ].map(({ row, place, h, icon }) => {
+              // The winner is a category of their own: gold ring, bigger figure,
+              // a glow behind them and a lit podium the other two never get.
+              const champion = place === 1
+              return (
+                <div key={place} className="flex flex-col items-center animate-fade-up">
+                  {row ? (
+                    <>
+                      <span className={champion ? 'relative rounded-full bg-gradient-to-b from-amber-200 via-amber-300 to-amber-500 p-1 shadow-[0_0_0_3px_rgba(251,191,36,0.35),0_12px_28px_-10px_rgba(217,119,6,0.9)]' : ''}>
+                        {champion && <span aria-hidden className="absolute -inset-2 rounded-full bg-amber-300/30 blur-md" />}
+                        <Avatar variant={row.avatar} color={row.color} size={champion ? 76 : 52} />
+                      </span>
+                      <p className={`mt-1 max-w-full truncate text-center font-bold ${champion ? 'text-base text-amber-600 dark:text-amber-300' : 'text-sm'}`}>{row.name}</p>
+                      <p className={`font-bold ${champion ? 'text-sm text-amber-700 dark:text-amber-300' : 'text-xs text-sky-600'}`}>{row.points} نقطة</p>
+                      {champion && <span className="mt-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-white shadow-sm">🏆 بطل الشهر</span>}
+                    </>
+                  ) : (
+                    <p className="text-xs text-slate-400">—</p>
+                  )}
+                  <div
+                    style={{ animationDelay: `${(3 - place) * 70}ms` }}
+                    className={`animate-podium mt-2 w-full ${h} rounded-t-2xl flex flex-col items-center justify-start pt-2 ${champion
+                      ? 'gloss-chip bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 text-white shadow-[0_-6px_24px_-8px_rgba(245,158,11,0.8)]'
+                      : 'bg-sky-100 dark:bg-sky-900/40 text-slate-600 dark:text-slate-300'}`}
+                  >
+                    {icon}
+                    <span className={`font-bold ${champion ? 'text-xl' : 'text-lg'}`}>{place}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
 
           {/* Rest of ranking */}

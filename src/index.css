@@ -243,6 +243,33 @@ button:active { transform: scale(0.985); }
 }
 .animate-sulk { animation: student-sulk 0.9s ease-out both; transform-origin: bottom center; }
 
+/* Points badge: a glossy sticker. A soft highlight sits on the top half and a
+   sheen crosses it every few seconds, so the number reads at a glance. */
+.gloss-chip { position: relative; overflow: hidden; isolation: isolate; }
+.gloss-chip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.2) 48%, rgba(255,255,255,0) 100%);
+  pointer-events: none;
+}
+.gloss-chip::after {
+  content: '';
+  position: absolute;
+  top: -60%;
+  bottom: -60%;
+  left: -70%;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.9), transparent);
+  transform: skewX(-18deg);
+  animation: chip-sheen 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes chip-sheen {
+  0%, 62% { left: -70%; }
+  86%, 100% { left: 130%; }
+}
+
 /* A sparkle floats up with the cheer; a drop falls with the slump. */
 @keyframes emote-up {
   0% { opacity: 0; transform: translateY(8px) scale(0.7); }
