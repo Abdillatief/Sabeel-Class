@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Check, Gift, Undo2, UserRound, X } from 'lucide-react'
 import { AVATAR_COLORS, type PointEvent, type Skill, type Student, type Teacher } from '../types'
-import { Avatar, AvatarPicker } from './Avatar'
+import { AvatarPicker, avatarFigure, avatarScene } from './Avatar'
 import { SkillArt } from './SkillArt'
 import { monthPoints, signedPoints, sumPoints, totalPoints } from '../lib/points'
 import { monthKey } from '../lib/utils'
@@ -43,6 +43,7 @@ export function StudentDialog({ teacher, classStudents, target, skills, events, 
   const students = isClass ? classStudents : [target.student]
   const ids = useMemo(() => new Set(students.map((s) => s.id)), [students])
   const name = isClass ? 'الصف بأكمله' : target.student.name
+  const scene = isClass ? '' : avatarScene(target.student.avatar)
 
   const month = monthKey()
   const targetEvents = useMemo(
@@ -96,7 +97,23 @@ export function StudentDialog({ teacher, classStudents, target, skills, events, 
                 <UserRound size={22} />
               </span>
             ) : (
-              <Avatar variant={target.student.avatar} color={target.student.avatarColor} size={48} />
+              // The whole child stands here, breathing, while the skills are
+              // picked — the same full-body figure as the board, not a cropped
+              // face in a circle frame.
+              <span
+                className="relative flex h-[74px] w-16 shrink-0 items-end justify-center overflow-hidden rounded-xl ring-1 ring-black/5 dark:ring-white/10"
+                style={{
+                  backgroundImage: `radial-gradient(circle at 32% 4%, rgba(255,255,255,0.9), transparent 60%), linear-gradient(180deg, ${scene} 0%, ${scene} 72%, rgba(15,23,42,0.14) 100%)`,
+                }}
+              >
+                <span aria-hidden className="pointer-events-none absolute bottom-1.5 h-1.5 w-8 rounded-full bg-slate-900/20 blur-[2px]" />
+                <img
+                  src={avatarFigure(target.student.avatar)}
+                  alt=""
+                  className="animate-stand relative mb-1 w-auto drop-shadow-[0_6px_5px_rgba(15,23,42,0.18)]"
+                  style={{ height: 58 }}
+                />
+              </span>
             )}
             <div className="min-w-0">
               <h2 className="truncate text-base font-semibold text-slate-800 dark:text-slate-100">{name}</h2>

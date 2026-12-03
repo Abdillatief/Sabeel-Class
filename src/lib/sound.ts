@@ -210,8 +210,8 @@ export const sfx = {
   },
   /**
    * The skill sound: a prize. A bright sparkle, the winning arpeggio and a
-   * warm chord that carries it to a full second — unless another sound cuts
-   * in, which fades it out immediately.
+   * warm chord that carries it to a little over two seconds — unless another
+   * sound cuts in, which fades it out immediately.
    */
   skill() {
     stopPrize()
@@ -220,14 +220,16 @@ export const sfx = {
     const keep = (source: AudioScheduledSourceNode) => prizeSources.push(source)
 
     // A sparkle that rises first, like a hand lifting the lid of a gift.
-    glide(1046, 2637, 0, 0.35, 'sine', 0.05, bus, keep)
-    // The prize itself: a rising major arpeggio.
-    ;[659.25, 783.99, 987.77, 1318.51].forEach((f, i) => tone(f, i * 0.08, 0.46, 'triangle', 0.075, bus, keep))
-    // A warm chord underneath, ringing to the end of the second.
-    ;[523.25, 659.25, 783.99].forEach((f, i) => tone(f, 0.3 + i * 0.012, 0.7, 'sine', 0.05, bus, keep))
+    glide(1046, 2637, 0, 0.7, 'sine', 0.05, bus, keep)
+    // The prize itself: a rising major arpeggio, each note left to ring.
+    ;[659.25, 783.99, 987.77, 1318.51].forEach((f, i) => tone(f, i * 0.13, 0.95, 'triangle', 0.075, bus, keep))
+    // A warm chord underneath, ringing for a second and a half.
+    ;[523.25, 659.25, 783.99].forEach((f, i) => tone(f, 0.55 + i * 0.02, 1.6, 'sine', 0.05, bus, keep))
     // Glitter across the top.
-    noise(0.06, 0.55, { freq: 2600, sweepTo: 6400, q: 0.9, volume: 0.035 }, bus, keep)
-    // A last high chime as the chord settles.
-    tone(2637.02, 0.58, 0.42, 'sine', 0.03, bus, keep)
+    noise(0.1, 1.2, { freq: 2600, sweepTo: 6400, q: 0.9, volume: 0.035 }, bus, keep)
+    // A high chime as the chord settles.
+    tone(2637.02, 1.15, 1, 'sine', 0.03, bus, keep)
+    // A last soft shimmer that carries the tail out.
+    glide(1975.53, 3135.96, 1.55, 0.75, 'sine', 0.025, bus, keep)
   },
 }

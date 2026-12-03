@@ -84,7 +84,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
 
   useEffect(() => {
     if (!burst) return
-    const timer = window.setTimeout(() => setBurst(null), 1500)
+    const timer = window.setTimeout(() => setBurst(null), 2800)
     return () => window.clearTimeout(timer)
   }, [burst])
 
@@ -508,7 +508,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                 aria-hidden
                 className="pointer-events-none absolute bottom-[36px] left-1/2 h-2.5 w-20 -translate-x-1/2 rounded-full bg-indigo-900/25 blur-[2px]"
               />
-              <span className="animate-stand relative mx-auto block pb-1">
+              <span className={`relative mx-auto block pb-1 ${target ? 'stand-still' : 'animate-stand'}`}>
                 <ClassArt size={Math.round(prefs.avatarSize * 1.75)} />
               </span>
               <span className="relative z-10 mx-auto max-w-full truncate rounded-lg bg-white/20 px-2 py-1 text-[11px] font-bold backdrop-blur-sm">
@@ -559,7 +559,9 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                 )}
                 {/* The student stands on the board, feet on the floor. */}
                 <span className="pointer-events-none absolute inset-x-0 bottom-[36px] flex justify-center">
-                  <span className="animate-stand block" style={{ animationDelay: `${(i % 5) * 380}ms` }}>
+                  {/* An open profile panel stills the board: the student stands
+                      upright while the teacher chooses the skill. */}
+                  <span className={`block ${target ? 'stand-still' : 'animate-stand'}`} style={{ animationDelay: `${(i % 5) * 380}ms` }}>
                     <span
                       key={react?.key ?? 'calm'}
                       className={`block ${react ? (react.up ? CHEERS[react.cheer].cls : 'animate-sulk') : ''}`}
@@ -709,8 +711,9 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
   )
 }
 
-// A short, screen-wide cheer when points are awarded: a +N, a ring, and a
-// handful of paper bits. Lasts 1.5s and never blocks the next tap.
+// A screen-wide cheer when points are awarded: a +N, a ring, and a handful of
+// paper bits. It stays up for nearly three seconds so the number and the skill
+// name can actually be read, and it never blocks the next tap.
 function AwardBurst({ burst }: { burst: { key: number; points: number; skill: string; fx: FxId } }) {
   const fx = FX[burst.fx]
   const palette = [fx.color, '#fbbf24', '#34d399', '#f472b6', '#a78bfa']

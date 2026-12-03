@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import { doc, setDoc } from 'firebase/firestore'
 import { Download, LogOut, Moon, Sun, Volume2, VolumeX } from 'lucide-react'
@@ -15,12 +15,16 @@ import { checkForApkUpdate, type ApkUpdate } from './lib/appUpdate'
 import { UpdateBanner } from './components/UpdateBanner'
 import { notifyError, safe } from './lib/errors'
 import { PointsBoard } from './components/PointsBoard'
-import { AttendanceTab } from './components/AttendanceTab'
-import { LeaderboardTab } from './components/LeaderboardTab'
-import { ReportTab } from './components/ReportTab'
-import { SkillsTab } from './components/SkillsTab'
-import { ProfileTab } from './components/ProfileTab'
-import { AdminTab } from './components/AdminTab'
+
+// The board the teacher lands on ships with the app; every other section gets
+// its own small chunk, downloaded the first time it is opened. That keeps the
+// first load light on a phone without changing anything on screen.
+const AttendanceTab = lazy(() => import('./components/AttendanceTab').then((m) => ({ default: m.AttendanceTab })))
+const LeaderboardTab = lazy(() => import('./components/LeaderboardTab').then((m) => ({ default: m.LeaderboardTab })))
+const ReportTab = lazy(() => import('./components/ReportTab').then((m) => ({ default: m.ReportTab })))
+const SkillsTab = lazy(() => import('./components/SkillsTab').then((m) => ({ default: m.SkillsTab })))
+const ProfileTab = lazy(() => import('./components/ProfileTab').then((m) => ({ default: m.ProfileTab })))
+const AdminTab = lazy(() => import('./components/AdminTab').then((m) => ({ default: m.AdminTab })))
 import { isMuted, setMuted, sfx } from './lib/sound'
 import { monthKey } from './lib/utils'
 import {
@@ -418,15 +422,17 @@ export default function App() {
         ) : (
           // Keyed by tab: each section eases in when the teacher switches.
           <div key={tab} className="animate-rise">
-            {tab === 'students' && <PointsBoard teacher={teacher} classes={classes} students={students} skills={skills} events={events} onReload={refresh} onEventsChange={setEvents} />}
-            {tab === 'attendance' && <AttendanceTab teacher={teacher} classes={classes} students={students} onReload={refresh} />}
-            {tab === 'leaderboard' && <LeaderboardTab teacher={teacher} students={students} events={events} onReload={refresh} />}
-            {tab === 'report' && <ReportTab teacher={teacher} students={students} events={events} attendance={attendance} sends={sends} onReload={refresh} />}
-            {tab === 'skills' && <SkillsTab teacher={teacher} skills={skills} onReload={refresh} />}
-            {tab === 'profile' && <ProfileTab teacher={teacher} classes={classes} students={students} events={events} attendance={attendance} sends={sends} onReload={refresh} onLogout={handleLogout} onShowTour={() => setShowTour(true)} />}
-            {tab === 'admin' && teacher.role === 'admin' && (
-              <AdminTab teacherId={teacher.uid} teachers={allTeachers} onReload={refresh} archiveData={{ students, events }} />
-            )}
+            <Suspense fallback={<div className="min-h-[40vh]" />}>
+              {tab === 'students' && <PointsBoard teacher={teacher} classes={classes} students={students} skills={skills} events={events} onReload={refresh} onEventsChange={setEvents} />}
+              {tab === 'attendance' && <AttendanceTab teacher={teacher} classes={classes} students={students} onReload={refresh} />}
+              {tab === 'leaderboard' && <LeaderboardTab teacher={teacher} students={students} events={events} onReload={refresh} />}
+              {tab === 'report' && <ReportTab teacher={teacher} students={students} events={events} attendance={attendance} sends={sends} onReload={refresh} />}
+              {tab === 'skills' && <SkillsTab teacher={teacher} skills={skills} onReload={refresh} />}
+              {tab === 'profile' && <ProfileTab teacher={teacher} classes={classes} students={students} events={events} attendance={attendance} sends={sends} onReload={refresh} onLogout={handleLogout} onShowTour={() => setShowTour(true)} />}
+              {tab === 'admin' && teacher.role === 'admin' && (
+                <AdminTab teacherId={teacher.uid} teachers={allTeachers} onReload={refresh} archiveData={{ students, events }} />
+              )}
+            </Suspense>
           </div>
         )}
       </main>
