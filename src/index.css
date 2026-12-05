@@ -18,26 +18,49 @@ body {
 /* Baby-blue wall behind the board: two soft washes and a quiet
    Sabeel-star grid, both faint enough to read as paper, not decoration. */
 .app-pattern {
+  position: relative;
+  z-index: 0;
   background-color: #f2f9ff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ccircle cx='14' cy='18' r='2.4' fill='%23f9a8d4'/%3E%3Ccircle cx='72' cy='31' r='2' fill='%2393c5fd'/%3E%3Ccircle cx='101' cy='87' r='2.2' fill='%23fcd34d'/%3E%3Cpath d='M41 59l3.4 8.4 8.4 3.4-8.4 3.4L41 82.6l-3.4-8.4L29.2 71l8.4-3.4z' fill='%23a7f3d0'/%3E%3Cpath d='M86 10h11M91.5 4.5v11' stroke='%23c4b5fd' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M23 94l2.6 6.4 6.4 2.6-6.4 2.6L23 112l-2.6-6.4L14 103l6.4-2.6z' fill='%23fdba74'/%3E%3C/svg%3E");
+  background-size: 120px 120px;
+}
+/* The soft washes live on a fixed layer that is painted once. As a
+   `background-attachment: fixed` background they forced a full-screen repaint
+   on every scroll frame — the single biggest source of stutter on a phone. */
+.app-pattern::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image:
     radial-gradient(circle at 6% 0%, rgba(125, 211, 252, 0.5), transparent 38%),
     radial-gradient(circle at 94% 4%, rgba(253, 224, 71, 0.38), transparent 34%),
     radial-gradient(circle at 82% 92%, rgba(167, 243, 208, 0.5), transparent 40%),
-    radial-gradient(circle at 10% 96%, rgba(251, 207, 232, 0.5), transparent 38%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ccircle cx='14' cy='18' r='2.4' fill='%23f9a8d4'/%3E%3Ccircle cx='72' cy='31' r='2' fill='%2393c5fd'/%3E%3Ccircle cx='101' cy='87' r='2.2' fill='%23fcd34d'/%3E%3Cpath d='M41 59l3.4 8.4 8.4 3.4-8.4 3.4L41 82.6l-3.4-8.4L29.2 71l8.4-3.4z' fill='%23a7f3d0'/%3E%3Cpath d='M86 10h11M91.5 4.5v11' stroke='%23c4b5fd' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M23 94l2.6 6.4 6.4 2.6-6.4 2.6L23 112l-2.6-6.4L14 103l6.4-2.6z' fill='%23fdba74'/%3E%3C/svg%3E");
-  background-size: auto, auto, auto, auto, 120px 120px;
-  background-attachment: fixed;
+    radial-gradient(circle at 10% 96%, rgba(251, 207, 232, 0.5), transparent 38%);
 }
 .dark .app-pattern {
   background-color: #0a1727;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ccircle cx='14' cy='18' r='2' fill='%23f472b6' fill-opacity='0.3'/%3E%3Ccircle cx='72' cy='31' r='1.8' fill='%2360a5fa' fill-opacity='0.3'/%3E%3Ccircle cx='101' cy='87' r='2' fill='%23fbbf24' fill-opacity='0.3'/%3E%3Cpath d='M41 59l3 7.4 7.4 3-7.4 3-3 7.4-3-7.4-7.4-3 7.4-3z' fill='%2334d399' fill-opacity='0.22'/%3E%3Cpath d='M86 10h10M91 5v10' stroke='%23a78bfa' stroke-opacity='0.28' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M23 94l2.4 5.8 5.8 2.4-5.8 2.4L23 110l-2.4-5.8L14.8 102l5.8-2.4z' fill='%23fb923c' fill-opacity='0.22'/%3E%3C/svg%3E");
+  background-size: 120px 120px;
+}
+.dark .app-pattern::before {
   background-image:
     radial-gradient(circle at 6% 0%, rgba(56, 189, 248, 0.18), transparent 42%),
     radial-gradient(circle at 94% 4%, rgba(245, 158, 11, 0.12), transparent 36%),
     radial-gradient(circle at 82% 92%, rgba(16, 185, 129, 0.14), transparent 44%),
-    radial-gradient(circle at 10% 96%, rgba(244, 114, 182, 0.12), transparent 40%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ccircle cx='14' cy='18' r='2' fill='%23f472b6' fill-opacity='0.3'/%3E%3Ccircle cx='72' cy='31' r='1.8' fill='%2360a5fa' fill-opacity='0.3'/%3E%3Ccircle cx='101' cy='87' r='2' fill='%23fbbf24' fill-opacity='0.3'/%3E%3Cpath d='M41 59l3 7.4 7.4 3-7.4 3-3 7.4-3-7.4-7.4-3 7.4-3z' fill='%2334d399' fill-opacity='0.22'/%3E%3Cpath d='M86 10h10M91 5v10' stroke='%23a78bfa' stroke-opacity='0.28' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M23 94l2.4 5.8 5.8 2.4-5.8 2.4L23 110l-2.4-5.8L14.8 102l5.8-2.4z' fill='%23fb923c' fill-opacity='0.22'/%3E%3C/svg%3E");
-  background-size: auto, auto, auto, auto, 120px 120px;
-  background-attachment: fixed;
+    radial-gradient(circle at 10% 96%, rgba(244, 114, 182, 0.12), transparent 40%);
+}
+
+/* A clickable character (and every other button) answers the mouse with a
+   hand. Tailwind v4's reset leaves buttons on the default arrow, so on a
+   computer the board gave no sign the students could be tapped. Kept in
+   `base` so an explicit `cursor-*` utility still wins. */
+@layer base {
+  button:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
 }
 
 /* Every press answers: buttons settle a hair under the finger instead of
@@ -257,21 +280,25 @@ button:active { transform: scale(0.985); }
   background: linear-gradient(180deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.2) 48%, rgba(255,255,255,0) 100%);
   pointer-events: none;
 }
+/* One sheen pass when the badge appears (it is keyed by its number, so a new
+   point replays it). It used to loop forever and move `left` — a layout pass
+   per frame on every badge of the board, which is exactly the work a phone
+   cannot afford while scrolling. */
 .gloss-chip::after {
   content: '';
   position: absolute;
   top: -60%;
   bottom: -60%;
-  left: -70%;
+  left: 0;
   width: 42%;
   background: linear-gradient(90deg, transparent, rgba(255,255,255,0.9), transparent);
-  transform: skewX(-18deg);
-  animation: chip-sheen 4.2s ease-in-out infinite;
+  transform: translateX(-170%) skewX(-18deg);
+  animation: chip-sheen 1.1s ease-out both;
   pointer-events: none;
 }
 @keyframes chip-sheen {
-  0%, 62% { left: -70%; }
-  86%, 100% { left: 130%; }
+  0% { transform: translateX(-170%) skewX(-18deg); }
+  100% { transform: translateX(350%) skewX(-18deg); }
 }
 
 /* A sparkle floats up with the cheer; a drop falls with the slump. */
@@ -296,11 +323,13 @@ button:active { transform: scale(0.985); }
 /* One signature, anime-inspired effect per skill. All shapes are CSS. */
 .skill-fx { --fx: #38bdf8; display: flex; align-items: center; justify-content: center; }
 
+/* No filter here: the gradient already fades to nothing, and a 26px blur over
+   the whole screen is a full-viewport filter pass on every award — on a phone
+   that is a visible stall right when the teacher taps a skill. */
 .fx-glow {
   position: absolute;
   inset: 0;
   background: radial-gradient(circle at 50% 48%, var(--fx), transparent 58%);
-  filter: blur(26px);
   opacity: 0.55;
   animation: fx-flash 1.9s ease-out both;
 }
@@ -450,6 +479,10 @@ button:active { transform: scale(0.985); }
 /* A character stands still while its profile panel is open, so the teacher
    picks a skill against a calm board instead of a bobbing figure. */
 .stand-still { animation: none; transform: none; }
+
+/* NOT `content-visibility: auto` on a board card: Chromium never starts the
+   lazy avatar image inside a skipped subtree, so the characters came up as
+   empty tiles. Deferring the lazy image is what keeps a class light here. */
 
 /* Every tap answers with a small ring from the exact point pressed. The node
    is created in main.tsx, so it covers anything on screen. */

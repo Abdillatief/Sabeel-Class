@@ -14,8 +14,8 @@ export function WelcomeScreen({ name, onDone }: { name: string; onDone: () => vo
       className="relative min-h-screen flex flex-col items-center justify-center gap-5 bg-sky-50 dark:bg-slate-950 px-6 text-center overflow-hidden cursor-pointer"
       onClick={onDone}
     >
-      <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-sky-200/50 dark:bg-sky-900/30 blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-amber-100/60 dark:bg-amber-900/20 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(186,230,253,0.8),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(12,74,110,0.55),transparent_70%)]" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(254,243,199,0.9),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(120,53,15,0.4),transparent_70%)]" />
       <div className="relative animate-[float_2s_ease-in-out_infinite]">
         <Logo size={104} />
       </div>

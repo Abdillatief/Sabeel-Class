@@ -219,9 +219,9 @@ export default function App() {
   if (!isFirebaseConfigured) {
     return (
       <div className="relative min-h-screen flex items-center justify-center p-6 bg-sky-50 dark:bg-slate-950 overflow-hidden">
-        <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-sky-200/50 dark:bg-sky-900/30 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-amber-100/60 dark:bg-amber-900/20 blur-3xl" />
-        <div className="relative max-w-md w-full rounded-3xl bg-white/90 dark:bg-slate-900/90 backdrop-blur p-8 shadow-xl shadow-sky-900/5 ring-1 ring-sky-100 dark:ring-slate-800 text-center animate-fade-up">
+        <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(186,230,253,0.8),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(12,74,110,0.55),transparent_70%)]" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(254,243,199,0.9),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(120,53,15,0.4),transparent_70%)]" />
+        <div className="relative max-w-md w-full rounded-3xl bg-white/90 dark:bg-slate-900/90 p-8 shadow-xl shadow-sky-900/5 ring-1 ring-sky-100 dark:ring-slate-800 text-center animate-fade-up">
           <div className="animate-soft-pulse rounded-full inline-flex">
             <Logo size={84} />
           </div>
@@ -314,7 +314,10 @@ export default function App() {
   return (
     <div className="app-pattern min-h-screen text-slate-800 dark:text-slate-100">
       {showTour && <Onboarding teacher={teacher} onDone={() => setShowTour(false)} />}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+      {/* No backdrop-filter here on purpose: a blur pinned to the top while the
+          page scrolls behind it re-runs on every frame and is one of the
+          heaviest things a phone can be asked to do. 95% white looks the same. */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 dark:border-slate-800 dark:bg-slate-950/95">
         <div className="mx-auto flex max-w-6xl items-center gap-2.5 px-3 py-2.5 sm:px-4">
           <Logo size={38} />
           <div className="min-w-0">

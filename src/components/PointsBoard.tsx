@@ -8,7 +8,7 @@ import { AvatarPicker, avatarFigure, avatarScene, randomAvatar } from './Avatar'
 import { StudentDialog, type AwardInput } from './StudentDialog'
 import { ClassArt } from './SkillArt'
 import { DisplaySettings } from './DisplaySettings'
-import { monthPoints, totalPoints } from '../lib/points'
+import { totalsByStudent } from '../lib/points'
 import { FX, fxForSkill, type FxId } from '../lib/skillFx'
 import { useDisplayPrefs } from '../lib/prefs'
 import { dateKey, downloadTextFile, monthKey, normalizePhone } from '../lib/utils'
@@ -180,24 +180,29 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
     [students, activeClass],
   )
 
+  // One pass over the history per change, then a lookup per card: on a phone
+  // this turned every board render from "scan history per student" into O(1).
+  const totals = useMemo(() => totalsByStudent(events, month), [events, month])
+  const showTotal = prefs.bubble === 'total'
+
   const classStudents = useMemo(() => {
-    const withPoints = allClassStudents.map((s) => ({
-      student: s,
-      pts: prefs.bubble === 'total' ? totalPoints(s.id, events) : monthPoints(s.id, events, month),
-    }))
+    const withPoints = allClassStudents.map((s) => {
+      const t = totals.get(s.id)
+      return { student: s, pts: (showTotal ? t?.total : t?.month) ?? 0 }
+    })
     const q = search.trim().toLowerCase()
     const filtered = q ? withPoints.filter((r) => r.student.name.toLowerCase().includes(q)) : withPoints
     if (prefs.order === 'points') filtered.sort((a, b) => b.pts - a.pts || a.student.name.localeCompare(b.student.name, 'ar'))
     else filtered.sort((a, b) => a.student.name.localeCompare(b.student.name, 'ar'))
     return filtered
-  }, [allClassStudents, events, month, prefs.bubble, prefs.order, search])
+  }, [allClassStudents, totals, showTotal, prefs.order, search])
 
   const classPts = useMemo(
-    () => allClassStudents.reduce(
-      (sum, s) => sum + (prefs.bubble === 'total' ? totalPoints(s.id, events) : monthPoints(s.id, events, month)),
-      0,
-    ),
-    [allClassStudents, events, month, prefs.bubble],
+    () => allClassStudents.reduce((sum, s) => {
+      const t = totals.get(s.id)
+      return sum + ((showTotal ? t?.total : t?.month) ?? 0)
+    }, 0),
+    [allClassStudents, totals, showTotal],
   )
 
   // Points update on screen immediately, then save in one batch. A failed
@@ -313,7 +318,8 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
     if (!activeClass) return
     const rows = [['الاسم', 'نقاط الشهر', 'إجمالي النقاط', 'هاتف ولي الأمر']]
     for (const s of allClassStudents) {
-      rows.push([s.name, String(monthPoints(s.id, events, month)), String(totalPoints(s.id, events)), s.parentPhone ?? ''])
+      const t = totals.get(s.id)
+      rows.push([s.name, String(t?.month ?? 0), String(t?.total ?? 0), s.parentPhone ?? ''])
     }
     downloadTextFile(
       `sabeel-${activeClass.name}-${month}.csv`,
@@ -499,7 +505,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
               {bubbleOn && (
                 <span
                   key={classPts}
-                  className="animate-pop gloss-chip absolute left-2 top-2 flex min-w-9 items-center justify-center rounded-full bg-white/30 px-2 py-0.5 text-[13px] font-extrabold tabular-nums text-white shadow-[0_5px_12px_-5px_rgba(15,23,42,0.55)] ring-1 ring-inset ring-white/50 backdrop-blur-sm"
+                  className="animate-pop gloss-chip absolute left-2 top-2 flex min-w-9 items-center justify-center rounded-full bg-white/30 px-2 py-0.5 text-[13px] font-extrabold tabular-nums text-white shadow-[0_5px_12px_-5px_rgba(15,23,42,0.55)] ring-1 ring-inset ring-white/50"
                 >
                   {classPts}
                 </span>
@@ -511,7 +517,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
               <span className={`relative mx-auto block pb-1 ${target ? 'stand-still' : 'animate-stand'}`}>
                 <ClassArt size={Math.round(prefs.avatarSize * 1.75)} />
               </span>
-              <span className="relative z-10 mx-auto max-w-full truncate rounded-lg bg-white/20 px-2 py-1 text-[11px] font-bold backdrop-blur-sm">
+              <span className="relative z-10 mx-auto max-w-full truncate rounded-lg bg-white/20 px-2 py-1 text-[11px] font-bold">
                 الصف بأكمله · {allClassStudents.length} طالب
               </span>
             </button>
@@ -570,7 +576,8 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                         src={avatarFigure(s.avatar)}
                         alt=""
                         loading="lazy"
-                        className="w-auto drop-shadow-[0_8px_7px_rgba(15,23,42,0.15)]"
+                        decoding="async"
+                        className="w-auto"
                         style={{ height: Math.round(prefs.avatarSize * 2.5) }}
                       />
                     </span>
@@ -589,7 +596,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
                   aria-hidden
                   className="pointer-events-none absolute bottom-[36px] left-1/2 h-2.5 w-16 -translate-x-1/2 rounded-full bg-slate-900/20 blur-[2px]"
                 />
-                <span className="relative z-10 mx-auto max-w-full truncate rounded-lg bg-white/75 px-2 py-1 text-[11px] font-bold text-slate-800 backdrop-blur-sm">
+                <span className="relative z-10 mx-auto max-w-full truncate rounded-lg bg-white/75 px-2 py-1 text-[11px] font-bold text-slate-800">
                   {s.name}
                 </span>
               </button>

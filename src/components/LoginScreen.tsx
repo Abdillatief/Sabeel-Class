@@ -140,9 +140,11 @@ export function LoginScreen({ onSignedIn, onShowDownload }: { onSignedIn: (teach
 
   return (
     <div className="relative min-h-screen flex items-center justify-center px-4 py-10 bg-sky-50 dark:bg-slate-950 overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-sky-200/50 dark:bg-sky-900/30 blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-amber-100/60 dark:bg-amber-900/20 blur-3xl" />
-      <div className="relative w-full max-w-md rounded-[2rem] bg-white/90 dark:bg-slate-900/90 backdrop-blur p-8 sm:p-10 shadow-xl shadow-sky-900/5 ring-1 ring-sky-100 dark:ring-slate-800 animate-fade-up text-center">
+      {/* Soft light, drawn as gradients rather than blurred shapes: a `blur-3xl`
+          filter is expensive to paint on a phone's GPU. */}
+      <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(186,230,253,0.8),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(12,74,110,0.55),transparent_70%)]" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(254,243,199,0.9),transparent_70%)] dark:bg-[radial-gradient(circle,rgba(120,53,15,0.4),transparent_70%)]" />
+      <div className="relative w-full max-w-md rounded-[2rem] bg-white/95 dark:bg-slate-900/95 p-8 sm:p-10 shadow-xl shadow-sky-900/5 ring-1 ring-sky-100 dark:ring-slate-800 animate-fade-up text-center">
         <div className="flex justify-center">
           <div className="animate-soft-pulse rounded-full">
             <Logo size={96} />

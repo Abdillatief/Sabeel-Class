@@ -50,7 +50,7 @@ export function Onboarding({ teacher, onDone }: { teacher: Teacher; onDone: () =
   }
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4" onClick={finish}>
+    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-slate-950/60 p-4" onClick={finish}>
       <div
         key={step}
         className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-2xl animate-fade-up text-center"
