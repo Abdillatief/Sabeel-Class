@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Check, Gift, Undo2, UserRound, X } from 'lucide-react'
+import { Check, Gift, Minus, Pencil, Plus, Undo2, UserRound, X } from 'lucide-react'
 import { AVATAR_COLORS, type PointEvent, type Skill, type Student, type Teacher } from '../types'
 import { AvatarPicker, avatarFigure, avatarScene } from './Avatar'
 import { SkillArt } from './SkillArt'
 import { monthPoints, signedPoints, sumPoints, totalPoints } from '../lib/points'
-import { monthKey } from '../lib/utils'
+import { monthKey, parseNumberInput } from '../lib/utils'
+import { fxOfSkill, type FxId } from '../lib/skillFx'
 import { sfx } from '../lib/sound'
 import { safe } from '../lib/errors'
 import { moveStudentToTrash, updateStudent } from '../services/store'
@@ -14,6 +15,8 @@ export interface AwardInput {
   skillName: string
   points: number
   note?: string
+  /** the animation chosen for this skill, if the teacher picked one */
+  fx?: FxId
   targets: Student[]
 }
 
@@ -25,9 +28,13 @@ interface Props {
   events: PointEvent[]
   onAward: (award: AwardInput) => void
   onUndo: (event: PointEvent) => void
+  onEditEvent: (event: PointEvent, patch: { points: number; note: string }) => void
   onClose: () => void
   onReload: () => void
 }
+
+/** A point's value is a whole number from 1 to 50; its sign is the event's. */
+const clampPointValue = (n: number) => Math.max(1, Math.min(50, Math.round(n) || 1))
 
 type Tab = 'give' | 'redeem' | 'report' | 'customize'
 
@@ -38,7 +45,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'customize', label: 'تعديل' },
 ]
 
-export function StudentDialog({ teacher, classStudents, target, skills, events, onAward, onUndo, onClose, onReload }: Props) {
+export function StudentDialog({ teacher, classStudents, target, skills, events, onAward, onUndo, onEditEvent, onClose, onReload }: Props) {
   const isClass = target.kind === 'class'
   const students = isClass ? classStudents : [target.student]
   const ids = useMemo(() => new Set(students.map((s) => s.id)), [students])
@@ -67,6 +74,7 @@ export function StudentDialog({ teacher, classStudents, target, skills, events, 
       skillId: skill.id,
       skillName: skill.name,
       points: skill.points,
+      fx: skill.fx,
       note: note.trim() || undefined,
       targets: students,
     })
@@ -168,6 +176,7 @@ export function StudentDialog({ teacher, classStudents, target, skills, events, 
                   {visibleSkills.map((sk) => {
                     const done = justAwarded === sk.id
                     const positive = sk.points > 0
+                    const accent = fxOfSkill(sk).color
                     return (
                       <button
                         key={sk.id}
@@ -183,8 +192,19 @@ export function StudentDialog({ teacher, classStudents, target, skills, events, 
                                 : 'border-slate-200 group-hover:-translate-y-0.5 group-hover:border-rose-300 group-hover:shadow-md dark:border-slate-700 dark:group-hover:border-rose-800'
                           }`}
                         >
+                          {/* A layer of this skill's own colour behind the art,
+                              so the tile shows which animation it will play. */}
+                          <span
+                            aria-hidden
+                            className="pointer-events-none absolute inset-0 rounded-full"
+                            style={{ background: `radial-gradient(circle at 50% 118%, ${accent}2e, transparent 64%)` }}
+                          />
                           <SkillArt name={sk.name} points={sk.points} size={40} />
-                          <span className={`absolute -bottom-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white shadow-sm ${positive ? 'bg-emerald-500' : 'bg-rose-500'}`}>
+                          {/* The value sits in its own layer under the art. */}
+                          <span
+                            className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full px-2 py-[1px] text-[10px] font-extrabold tabular-nums text-white ring-1 ring-white/50"
+                            style={{ backgroundColor: accent, boxShadow: `0 4px 10px -6px ${accent}` }}
+                          >
                             {signedPoints(sk.points)}
                           </span>
                           {done && <Check size={13} className="absolute -right-1 -top-1 rounded-full bg-emerald-500 p-0.5 text-white" />}
@@ -210,6 +230,7 @@ export function StudentDialog({ teacher, classStudents, target, skills, events, 
                 events={targetEvents.slice(0, 6)}
                 nameOf={isClass ? (id) => classStudents.find((s) => s.id === id)?.name ?? '' : undefined}
                 onUndo={onUndo}
+                onEdit={onEditEvent}
               />
             </div>
           )}
@@ -230,6 +251,7 @@ export function StudentDialog({ teacher, classStudents, target, skills, events, 
               monthPts={monthPts}
               totalPts={totalPts}
               onUndo={onUndo}
+              onEdit={onEditEvent}
               nameOf={isClass ? (id) => classStudents.find((s) => s.id === id)?.name ?? '' : undefined}
             />
           )}
@@ -248,40 +270,118 @@ export function StudentDialog({ teacher, classStudents, target, skills, events, 
   )
 }
 
-function RecentEvents({ title, events, nameOf, onUndo }: { title: string; events: PointEvent[]; nameOf?: (id: string) => string; onUndo: (e: PointEvent) => void }) {
+// One line of point history. The value itself is the edit button: tap it to
+// correct the number or its note in place. Fixing a mistyped point used to
+// mean undo + award again, which lost the original date.
+function RecentEvents({ title, events, nameOf, onUndo, onEdit }: { title: string; events: PointEvent[]; nameOf?: (id: string) => string; onUndo: (e: PointEvent) => void; onEdit?: (e: PointEvent, patch: { points: number; note: string }) => void }) {
+  const [editing, setEditing] = useState<{ id: string; value: string; note: string } | null>(null)
+
   if (events.length === 0) {
     return <p className="py-4 text-center text-xs text-slate-400">لا نقاط بعد</p>
   }
+
+  function begin(ev: PointEvent) {
+    setEditing((prev) => (prev?.id === ev.id ? null : { id: ev.id, value: String(Math.abs(ev.points)), note: ev.note ?? '' }))
+    sfx.tap()
+  }
+
   return (
     <div>
       <p className="mb-1 text-[11px] font-medium text-slate-400">{title}</p>
       <div className="divide-y divide-slate-100 dark:divide-slate-800">
-        {events.map((ev) => (
-          <div key={ev.id} className="flex items-center gap-2 py-1.5 text-xs">
-            <span className={`w-7 shrink-0 text-center font-semibold tabular-nums ${ev.points > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`}>
-              {signedPoints(ev.points)}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">
-              {ev.skillName}
-              {ev.note && <span className="text-slate-400"> · {ev.note}</span>}
-              {nameOf && <span className="text-slate-400"> · {nameOf(ev.studentId)}</span>}
-            </span>
-            <span className="shrink-0 text-[10px] tabular-nums text-slate-400">{ev.date.slice(8, 10)}/{ev.date.slice(5, 7)}</span>
-            <button onClick={() => onUndo(ev)} aria-label="تراجع" title="حذف هذه النقطة" className="shrink-0 p-1 text-slate-300 hover:text-rose-500 dark:text-slate-600">
-              <Undo2 size={13} />
-            </button>
-          </div>
-        ))}
+        {events.map((ev) => {
+          const draft = editing?.id === ev.id ? editing : null
+          const positive = ev.points > 0
+          return (
+            <div key={ev.id}>
+              <div className="flex items-center gap-1.5 py-1.5 text-xs">
+                <button
+                  onClick={() => { if (onEdit) begin(ev) }}
+                  disabled={!onEdit}
+                  aria-label={`تعديل النقاط ${signedPoints(ev.points)}`}
+                  className={`w-9 shrink-0 rounded-md py-1 text-center font-semibold tabular-nums ${
+                    positive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'
+                  } ${draft ? 'bg-slate-100 dark:bg-slate-800' : onEdit ? 'hover:bg-slate-100 dark:hover:bg-slate-800' : ''}`}
+                >
+                  {signedPoints(ev.points)}
+                </button>
+                <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">
+                  {ev.skillName}
+                  {ev.note && <span className="text-slate-400"> · {ev.note}</span>}
+                  {nameOf && <span className="text-slate-400"> · {nameOf(ev.studentId)}</span>}
+                </span>
+                <span className="shrink-0 text-[10px] tabular-nums text-slate-400">{ev.date.slice(8, 10)}/{ev.date.slice(5, 7)}</span>
+                {onEdit && (
+                  <button onClick={() => begin(ev)} aria-label="تعديل هذه النقطة" className="shrink-0 p-1 text-slate-300 hover:text-sky-500 dark:text-slate-600">
+                    <Pencil size={13} />
+                  </button>
+                )}
+                <button onClick={() => onUndo(ev)} aria-label="تراجع" title="حذف هذه النقطة" className="shrink-0 p-1 text-slate-300 hover:text-rose-500 dark:text-slate-600">
+                  <Undo2 size={13} />
+                </button>
+              </div>
+
+              {draft && onEdit && (
+                <div className="mb-2 space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-2 dark:border-slate-700 dark:bg-slate-950/40">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setEditing({ ...draft, value: String(clampPointValue(parseNumberInput(draft.value, 1) - 1)) })}
+                      aria-label="أنقص النقاط"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 active:scale-95 dark:border-slate-700 dark:bg-slate-900"
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <input
+                      inputMode="numeric"
+                      value={draft.value}
+                      onChange={(e) => setEditing({ ...draft, value: e.target.value })}
+                      aria-label="قيمة النقاط"
+                      className="h-9 w-14 rounded-lg border border-slate-200 bg-white text-center text-xs tabular-nums outline-none focus:border-sky-400 dark:border-slate-700 dark:bg-slate-900"
+                    />
+                    <button
+                      onClick={() => setEditing({ ...draft, value: String(clampPointValue(parseNumberInput(draft.value, 1) + 1)) })}
+                      aria-label="زد النقاط"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 active:scale-95 dark:border-slate-700 dark:bg-slate-900"
+                    >
+                      <Plus size={14} />
+                    </button>
+                    <span className="text-[11px] text-slate-400">{positive ? 'نقطة إيجابية' : 'خصم'}</span>
+                  </div>
+                  <input
+                    value={draft.note}
+                    onChange={(e) => setEditing({ ...draft, note: e.target.value })}
+                    placeholder="ملاحظة (اختياري)"
+                    aria-label="ملاحظة النقطة"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-sky-400 dark:border-slate-700 dark:bg-slate-900"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => {
+                        const n = clampPointValue(parseNumberInput(draft.value, Math.abs(ev.points)))
+                        onEdit(ev, { points: positive ? n : -n, note: draft.note.trim() })
+                        setEditing(null)
+                      }}
+                      className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white active:scale-95 dark:bg-slate-100 dark:text-slate-900"
+                    >
+                      حفظ
+                    </button>
+                    <button onClick={() => setEditing(null)} className="px-2 py-1.5 text-xs font-semibold text-slate-500">إلغاء</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        })}
       </div>
     </div>
   )
 }
 
 function RedeemPanel({ available, onRedeem }: { available: number; onRedeem: (points: number, reason: string) => void }) {
-  const [value, setValue] = useState(5)
+  const [value, setValue] = useState('5')
   const [reason, setReason] = useState('')
   const [done, setDone] = useState(false)
-  const n = Math.max(1, Math.min(value || 1, Math.max(1, available)))
+  const n = Math.max(1, Math.min(parseNumberInput(value, 5) || 1, Math.max(1, available)))
 
   return (
     <div className="space-y-3">
@@ -289,21 +389,35 @@ function RedeemPanel({ available, onRedeem }: { available: number; onRedeem: (po
         الرصيد المتاح <b className="text-sm tabular-nums text-slate-800 dark:text-slate-100">{available}</b> نقطة
       </p>
 
-      <div className="flex gap-1.5">
+      <div className="flex items-center gap-1.5">
+        <button
+          onClick={() => setValue(String(Math.max(1, n - 1)))}
+          aria-label="أنقص النقاط"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 active:scale-95 dark:border-slate-800"
+        >
+          <Minus size={14} />
+        </button>
         <input
-          type="number" min={1} max={Math.max(1, available)} value={value}
-          onChange={(e) => setValue(Number(e.target.value))}
+          inputMode="numeric" value={value}
+          onChange={(e) => setValue(e.target.value)}
           aria-label="عدد النقاط"
-          className="w-20 rounded-lg border border-slate-200 bg-transparent px-2 py-1.5 text-center text-xs tabular-nums outline-none focus:border-slate-400 dark:border-slate-800"
+          className="h-9 w-14 rounded-lg border border-slate-200 bg-transparent px-2 text-center text-xs tabular-nums outline-none focus:border-slate-400 dark:border-slate-800"
         />
+        <button
+          onClick={() => setValue(String(Math.min(Math.max(1, available), n + 1)))}
+          aria-label="زد النقاط"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 active:scale-95 dark:border-slate-800"
+        >
+          <Plus size={14} />
+        </button>
         <input
           value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب المكافأة (اختياري)"
-          className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-transparent px-2.5 py-1.5 text-xs outline-none focus:border-slate-400 dark:border-slate-800"
+          className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-transparent px-2.5 text-xs outline-none focus:border-slate-400 dark:border-slate-800"
         />
         <button
           disabled={available <= 0}
           onClick={() => { onRedeem(-n, reason.trim() || 'استبدال نقاط'); setReason(''); setDone(true); window.setTimeout(() => setDone(false), 1400) }}
-          className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900"
+          className="h-9 shrink-0 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900"
         >
           استبدال
         </button>
@@ -316,7 +430,7 @@ function RedeemPanel({ available, onRedeem }: { available: number; onRedeem: (po
   )
 }
 
-function ReportPanel({ events, month, monthPts, totalPts, onUndo, nameOf }: { events: PointEvent[]; month: string; monthPts: number; totalPts: number; onUndo: (e: PointEvent) => void; nameOf?: (id: string) => string }) {
+function ReportPanel({ events, month, monthPts, totalPts, onUndo, onEdit, nameOf }: { events: PointEvent[]; month: string; monthPts: number; totalPts: number; onUndo: (e: PointEvent) => void; onEdit: (e: PointEvent, patch: { points: number; note: string }) => void; nameOf?: (id: string) => string }) {
   const monthEvents = events.filter((e) => e.month === month)
   const positive = monthEvents.filter((e) => e.points > 0).reduce((s, e) => s + e.points, 0)
   const negative = monthEvents.filter((e) => e.points < 0).reduce((s, e) => s + e.points, 0)
@@ -337,7 +451,7 @@ function ReportPanel({ events, month, monthPts, totalPts, onUndo, nameOf }: { ev
         ))}
       </div>
       <p className="text-[11px] text-slate-400">{monthEvents.length} نقطة هذا الشهر · {events.length} في السجل</p>
-      <RecentEvents title="سجل النقاط" events={events.slice(0, 40)} nameOf={nameOf} onUndo={onUndo} />
+      <RecentEvents title="سجل النقاط — اضغط الرقم لتعديله" events={events.slice(0, 40)} nameOf={nameOf} onUndo={onUndo} onEdit={onEdit} />
     </div>
   )
 }

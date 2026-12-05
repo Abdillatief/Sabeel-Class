@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Check, CheckSquare, ChevronDown, Dices, Download, EllipsisVertical, Pencil, Plus, RotateCcw,
   Search, Settings2, Trash2, Undo2, Upload, UserPlus, Users, X,
@@ -7,6 +7,7 @@ import { AVATAR_COLORS, type PointEvent, type SabeelClass, type Skill, type Stud
 import { AvatarPicker, avatarFigure, avatarScene, randomAvatar } from './Avatar'
 import { StudentDialog, type AwardInput } from './StudentDialog'
 import { ClassArt } from './SkillArt'
+import { AwardBurst } from './SkillFxLayer'
 import { DisplaySettings } from './DisplaySettings'
 import { totalsByStudent } from '../lib/points'
 import { FX, fxForSkill, type FxId } from '../lib/skillFx'
@@ -14,7 +15,7 @@ import { useDisplayPrefs } from '../lib/prefs'
 import { dateKey, downloadTextFile, monthKey, normalizePhone } from '../lib/utils'
 import { sfx } from '../lib/sound'
 import { notifyError, safe } from '../lib/errors'
-import { awardPointsBatch, createClass, createStudent, deleteClass, deletePointEvent, deletePointEvents, renameClass } from '../services/store'
+import { awardPointsBatch, createClass, createStudent, deleteClass, deletePointEvent, deletePointEvents, renameClass, updatePointEvent } from '../services/store'
 
 // Three ways to celebrate. One is picked per award (never the same twice in a
 // row for the same student), so a class does not clap in perfect unison.
@@ -207,7 +208,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
 
   // Points update on screen immediately, then save in one batch. A failed
   // write rolls the whole batch back so the board never lies.
-  async function award({ skillId, skillName, points, note, targets }: AwardInput) {
+  async function award({ skillId, skillName, points, note, fx: chosenFx, targets }: AwardInput) {
     if (!activeClass || targets.length === 0) return
     const now = Date.now()
     const temps: PointEvent[] = targets.map((t, i) => ({
@@ -222,7 +223,9 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
         ? `${targets[0].name} و${targets[1].name}`
         : `${targets[0].name} و${targets.length - 1} آخرين`
     setToast({ key: now, label: skillName, names, points, ids: temps.map((t) => t.id) })
-    const fx = fxForSkill(skillName, points)
+    // The animation the teacher picked for this skill wins; older skills keep
+    // the one their name has always implied.
+    const fx = (chosenFx ? FX[chosenFx] : null) ?? fxForSkill(skillName, points)
     // A prize for points given; a deduction keeps its own low cue.
     if (points > 0) sfx.skill()
     else sfx.deduct()
@@ -269,6 +272,22 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
     }
   }
 
+  // A point can be corrected after the fact: the value and its note are the
+  // teacher's, and fixing a typo used to mean undo + re-award. The board
+  // updates first and rolls back if the write is refused.
+  async function editEvent(ev: PointEvent, patch: { points: number; note: string }) {
+    const next: PointEvent = { ...ev, points: patch.points, note: patch.note.trim() || undefined }
+    onEventsChange((prev) => prev.map((e) => (e.id === ev.id ? next : e)))
+    sfx.save()
+    if (ev.id.startsWith('tmp-')) return
+    try {
+      await updatePointEvent(ev.id, { points: patch.points, note: patch.note.trim() })
+    } catch (e) {
+      onEventsChange((prev) => prev.map((x) => (x.id === ev.id ? ev : x)))
+      notifyError(e)
+    }
+  }
+
   function undoToast() {
     if (!toast) return
     const ids = new Set(toast.ids)
@@ -290,7 +309,9 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
     await safe(async () => {
       let added = 0
       for (const line of lines) {
-        const parts = line.split(/[,;\t|]/).map((p) => p.trim()).filter(Boolean)
+        // Arabic comma «،» and semicolon «؛» are what an Arabic keyboard
+        // types, so they separate columns just like , and ; do.
+        const parts = line.split(/[,;،؛\t|]/).map((p) => p.trim()).filter(Boolean)
         const name = parts[0]
         if (!name) continue
         if (students.some((s) => s.classId === activeClass.id && s.name === name)) continue
@@ -685,6 +706,7 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
           events={events}
           onAward={award}
           onUndo={undoEvent}
+          onEditEvent={editEvent}
           onClose={() => setTarget(null)}
           onReload={onReload}
         />
@@ -715,48 +737,6 @@ export function PointsBoard({ teacher, classes, students, skills, events, onRelo
         </Modal>
       )}
     </>
-  )
-}
-
-// A screen-wide cheer when points are awarded: a +N, a ring, and a handful of
-// paper bits. It stays up for nearly three seconds so the number and the skill
-// name can actually be read, and it never blocks the next tap.
-function AwardBurst({ burst }: { burst: { key: number; points: number; skill: string; fx: FxId } }) {
-  const fx = FX[burst.fx]
-  const palette = [fx.color, '#fbbf24', '#34d399', '#f472b6', '#a78bfa']
-  return (
-    <div
-      key={burst.key}
-      className={`skill-fx fx-${burst.fx} pointer-events-none fixed inset-0 z-[60] overflow-hidden`}
-      style={{ '--fx': fx.color } as CSSProperties}
-    >
-      <span className="fx-glow" />
-      <span className="fx-ring" />
-      <span className="fx-ring fx-ring-late" />
-      <span className="fx-emblem" />
-      {[0, 1, 2, 3].map((i) => (
-        <span key={i} className="fx-ray" style={{ rotate: `${i * 45}deg` } as CSSProperties} />
-      ))}
-      <div className="award-pop relative z-10 flex flex-col items-center">
-        <span className="fx-num tabular-nums">{burst.points > 0 ? `+${burst.points}` : burst.points}</span>
-        <span className="fx-pill">{burst.skill}</span>
-      </div>
-      {burst.points > 0 && Array.from({ length: 14 }).map((_, i) => (
-        <span
-          key={i}
-          className="burst-piece"
-          style={{
-            left: '50%',
-            top: '48%',
-            backgroundColor: palette[i % palette.length],
-            animationDelay: `${(i % 6) * 25}ms`,
-            '--dx': `${(i % 2 === 0 ? 1 : -1) * (18 + ((i * 17) % 90))}px`,
-            '--dy': `${-50 - ((i * 23) % 110)}px`,
-            '--rot': `${(i * 47) % 360}deg`,
-          } as CSSProperties}
-        />
-      ))}
-    </div>
   )
 }
 

@@ -1,5 +1,5 @@
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query,
+  addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, orderBy, query,
   setDoc, updateDoc, where, writeBatch, type DocumentData, type WriteBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase'
@@ -142,24 +142,39 @@ export async function updateStudent(id: string, patch: Partial<Student>) {
 // Delete a student AND everything tied to them: their point events and
 // their marks in every attendance sheet. Finished-month archives are
 // historical snapshots, so they are left untouched.
+//
+// The read below is by teacherId, never by studentId: the security rules only
+// let a teacher read documents carrying their own teacherId, so a query
+// filtered by studentId alone cannot be proven safe and Firestore refuses the
+// whole read with permission-denied — which is exactly why deleting a student
+// always answered "ليس لديك صلاحية". Filtering in the app needs no composite
+// index and no rules change.
+async function ownedEvents(db: ReturnType<typeof mustDb>, teacherId: string) {
+  const snap = await getDocs(query(collection(db, 'pointEvents'), where('teacherId', '==', teacherId)))
+  return snap.docs
+}
+
 export async function deleteStudent(id: string, teacherId: string) {
   const db = mustDb()
-  const batch = writeBatch(db)
-  const events = await getDocs(query(collection(db, 'pointEvents'), where('studentId', '==', id)))
-  for (const d of events.docs) {
-    if (d.data().teacherId === teacherId) batch.delete(d.ref)
-  }
+  const events = await ownedEvents(db, teacherId)
   const sheets = await getDocs(query(collection(db, 'attendance'), where('teacherId', '==', teacherId)))
+  const actions: Array<(batch: WriteBatch) => void> = []
+  for (const d of events) {
+    if (d.data().studentId === id) actions.push((batch) => batch.delete(d.ref))
+  }
   for (const d of sheets.docs) {
     const marks = (d.data().marks ?? {}) as Record<string, string>
     if (!(id in marks)) continue
     const next = { ...marks }
     delete next[id]
-    if (Object.keys(next).length === 0) batch.delete(d.ref)
-    else batch.update(d.ref, { marks: next })
+    if (Object.keys(next).length === 0) actions.push((batch) => batch.delete(d.ref))
+    else actions.push((batch) => batch.update(d.ref, { marks: next }))
   }
-  batch.delete(doc(db, 'sc_students', id))
-  await batch.commit()
+  // Chunked, so a child with hundreds of points still deletes in one go, and
+  // the student document goes last: a failed chunk leaves something to retry
+  // instead of orphaned points.
+  await commitChunks(actions)
+  await deleteDoc(doc(db, 'sc_students', id))
 }
 
 // --- Recycle bin ---
@@ -179,9 +194,9 @@ export interface TrashItem {
 
 export async function moveStudentToTrash(student: Student, teacherId: string): Promise<void> {
   const database = mustDb()
-  const eventSnap = await getDocs(query(collection(database, 'pointEvents'), where('studentId', '==', student.id)))
-  const events = eventSnap.docs
-    .filter((d) => d.data().teacherId === teacherId)
+  const eventSnap = await ownedEvents(database, teacherId)
+  const events = eventSnap
+    .filter((d) => d.data().studentId === student.id)
     .map((d) => to<PointEvent>(d.id, d.data()))
 
   const sheetSnap = await getDocs(query(collection(database, 'attendance'), where('teacherId', '==', teacherId)))
@@ -246,8 +261,10 @@ export async function ensureDefaultSkills(teacherId: string) {
   }
   return listSkills(teacherId)
 }
-export async function createSkill(teacherId: string, name: string, points: number) {
-  const ref = await addDoc(collection(mustDb(), 'skills'), { teacherId, name: name.trim(), points, createdAt: Date.now() })
+export async function createSkill(teacherId: string, name: string, points: number, fx?: Skill['fx']) {
+  const ref = await addDoc(collection(mustDb(), 'skills'), {
+    teacherId, name: name.trim(), points, ...(fx ? { fx } : {}), createdAt: Date.now(),
+  })
   return ref.id
 }
 export async function updateSkill(id: string, patch: Partial<Skill>) {
@@ -265,6 +282,14 @@ export async function awardPoints(teacherId: string, ev: Omit<PointEvent, 'id' |
 }
 export async function deletePointEvent(id: string) {
   await deleteDoc(doc(mustDb(), 'pointEvents', id))
+}
+export async function updatePointEvent(id: string, patch: { points: number; note?: string }) {
+  // An emptied note is removed entirely: Firestore rejects `undefined` and a
+  // leftover empty string would show a stray dot in the history list.
+  await updateDoc(doc(mustDb(), 'pointEvents', id), {
+    points: patch.points,
+    note: patch.note ? patch.note : deleteField(),
+  })
 }
 
 // Whole-class / multi-student awarding writes every point in ONE batch, so a

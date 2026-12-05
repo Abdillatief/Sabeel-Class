@@ -20,18 +20,29 @@ export interface SkillFx {
   id: FxId
   /** accent colour used by the overlay and the sound cue */
   color: string
+  /** short Arabic name shown in the skill's animation picker */
+  label: string
 }
 
 export const FX: Record<FxId, SkillFx> = {
-  sharingan: { id: 'sharingan', color: '#ef4444' },
-  rasengan: { id: 'rasengan', color: '#38bdf8' },
-  chidori: { id: 'chidori', color: '#22d3ee' },
-  hiraishin: { id: 'hiraishin', color: '#fbbf24' },
-  clone: { id: 'clone', color: '#e2e8f0' },
-  susanoo: { id: 'susanoo', color: '#a78bfa' },
-  truth: { id: 'truth', color: '#93c5fd' },
-  amaterasu: { id: 'amaterasu', color: '#b91c1c' },
-  spark: { id: 'spark', color: '#f59e0b' },
+  sharingan: { id: 'sharingan', color: '#ef4444', label: 'دوّامة' },
+  rasengan: { id: 'rasengan', color: '#38bdf8', label: 'كرة' },
+  chidori: { id: 'chidori', color: '#22d3ee', label: 'شرارة' },
+  hiraishin: { id: 'hiraishin', color: '#fbbf24', label: 'وميض' },
+  clone: { id: 'clone', color: '#cbd5e1', label: 'نسخ' },
+  susanoo: { id: 'susanoo', color: '#a78bfa', label: 'هالة' },
+  truth: { id: 'truth', color: '#93c5fd', label: 'نور' },
+  amaterasu: { id: 'amaterasu', color: '#b91c1c', label: 'لهب' },
+  spark: { id: 'spark', color: '#f59e0b', label: 'نجمة' },
+}
+
+/** The picker order: bright and friendly first, the deduction flame last. */
+export const FX_ORDER: FxId[] = ['spark', 'sharingan', 'rasengan', 'chidori', 'hiraishin', 'clone', 'susanoo', 'truth', 'amaterasu']
+
+/** The effect a skill plays: the teacher's own choice, else the name's default. */
+export function fxOfSkill(skill: { name: string; points: number; fx?: FxId }): SkillFx {
+  if (skill.fx) return FX[skill.fx]
+  return skill.points < 0 ? FX.amaterasu : fxForSkill(skill.name, skill.points)
 }
 
 const RULES: Array<[RegExp, FxId]> = [

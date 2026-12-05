@@ -54,6 +54,26 @@ export function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`
 }
 
+/**
+ * Numbers typed on an Arabic keyboard arrive as Arabic-Indic digits (٥) or
+ * Persian ones (۵). A <input type="number"> silently drops them — the field
+ * just stays empty — so every number field in the app is a text field with
+ * inputMode="numeric" and passes its value through here.
+ */
+export function toEnglishDigits(input: string): string {
+  return input
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\u066b\u066c\u060c]/g, '.')
+}
+
+/** A typed number that accepts Arabic digits, a stray sign and spaces. */
+export function parseNumberInput(input: string, fallback = 0): number {
+  const cleaned = toEnglishDigits(String(input ?? '')).replace(/[^\d.-]/g, '')
+  const n = Number(cleaned)
+  return Number.isFinite(n) ? n : fallback
+}
+
 /** Shared rank on ties: 10, 10, 8 -> ranks 1, 1, 3 */
 export function rankRows<T extends { points: number }>(rows: T[]): Array<T & { rank: number }> {
   const sorted = [...rows].sort((a, b) => b.points - a.points)

@@ -1,3 +1,5 @@
+import type { FxId } from './lib/skillFx'
+
 export type TeacherStatus = 'pending' | 'approved' | 'rejected'
 export type TeacherRole = 'admin' | 'teacher'
 
@@ -40,6 +42,8 @@ export interface Skill {
   name: string
   points: number // signed: 1..50 for a positive skill, -1..-50 for a "needs work" skill
   createdAt: number
+  /** the animation this skill plays when awarded; unset = picked from its name */
+  fx?: FxId
 }
 
 export interface PointEvent {
